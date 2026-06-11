@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.env
+.env.local
+*.log
+.DS_Store
+apps/api/uploads/
+playwright-report/
+test-results/
+dev-dist/
