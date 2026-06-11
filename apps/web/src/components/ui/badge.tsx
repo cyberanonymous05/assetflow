@@ -1,0 +1,51 @@
+import * as React from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from '@/lib/utils';
+
+const badgeVariants = cva(
+  'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors',
+  {
+    variants: {
+      variant: {
+        default: 'border-transparent bg-primary/10 text-primary',
+        success: 'border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+        warning: 'border-transparent bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+        destructive: 'border-transparent bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+        outline: 'text-foreground',
+        muted: 'border-transparent bg-muted text-muted-foreground',
+      },
+    },
+    defaultVariants: { variant: 'default' },
+  },
+);
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+
+function Badge({ className, variant, ...props }: BadgeProps) {
+  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+}
+
+/** Maps an asset/request status onto a badge variant. */
+export function statusVariant(status: string): BadgeProps['variant'] {
+  switch (status) {
+    case 'ACTIVE':
+    case 'APPROVED':
+    case 'SCANNED':
+    case 'DONE':
+      return 'success';
+    case 'IN_MOVEMENT':
+    case 'IN_DISPOSAL':
+    case 'PENDING':
+    case 'DUE':
+      return 'warning';
+    case 'DISPOSED':
+    case 'REJECTED':
+    case 'INVALID':
+    case 'OVERDUE':
+      return 'destructive';
+    default:
+      return 'muted';
+  }
+}
+
+export { Badge, badgeVariants };
