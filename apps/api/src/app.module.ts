@@ -1,0 +1,65 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { PrismaModule } from './prisma/prisma.module';
+import { RedisModule } from './redis/redis.module';
+import { AuthModule } from './auth/auth.module';
+import { AuditModule } from './audit/audit.module';
+import { StorageModule } from './storage/storage.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { MastersModule } from './masters/masters.module';
+import { HierarchyModule } from './hierarchy/hierarchy.module';
+import { UsersModule } from './users/users.module';
+import { AssetsModule } from './assets/assets.module';
+import { ApprovalsModule } from './approvals/approvals.module';
+import { ImportsModule } from './imports/imports.module';
+import { ReportsModule } from './reports/reports.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { MaintenanceModule } from './maintenance/maintenance.module';
+import { ScansModule } from './scans/scans.module';
+import { SearchModule } from './search/search.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { SettingsModule } from './settings/settings.module';
+import { AssetsResolver } from './graphql/assets.resolver';
+import { HealthController } from './health.controller';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: true,
+      path: '/graphql',
+      playground: process.env.NODE_ENV !== 'production',
+      introspection: process.env.NODE_ENV !== 'production',
+    }),
+    PrismaModule,
+    RedisModule,
+    AuthModule,
+    AuditModule,
+    StorageModule,
+    NotificationsModule,
+    MastersModule,
+    HierarchyModule,
+    UsersModule,
+    AssetsModule,
+    ApprovalsModule,
+    ImportsModule,
+    ReportsModule,
+    DashboardModule,
+    MaintenanceModule,
+    ScansModule,
+    SearchModule,
+    AnalyticsModule,
+    SettingsModule,
+  ],
+  controllers: [HealthController],
+  providers: [AssetsResolver, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
+export class AppModule {}
