@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared
+        run: pnpm --filter @smart-assets/shared build
+      - name: Generate Prisma client
+        run: pnpm --filter @smart-assets/api db:generate
+      - name: Typecheck
+        run: |
+          pnpm --filter @smart-assets/api typecheck
+          pnpm --filter @smart-assets/web exec tsc --noEmit -p tsconfig.app.json
+      - name: Unit tests
+        run: |
+          pnpm --filter @smart-assets/shared test
+          pnpm --filter @smart-assets/api test
+          pnpm --filter @smart-assets/web test
+      - name: Build apps
+        run: |
+          pnpm --filter @smart-assets/api build
+          pnpm --filter @smart-assets/web exec vite build
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "SmartAssets!Dev1"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'SmartAssets!Dev1' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 10 --health-start-period 30s
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      DATABASE_URL: "sqlserver://localhost:1433;database=smartassets;user=sa;password=SmartAssets!Dev1;trustServerCertificate=true"
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-secret
+      JWT_REFRESH_SECRET: ci-secret-2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @smart-assets/shared build
+      - run: pnpm --filter @smart-assets/api db:generate
+      - name: Create database
+        run: |
+          docker exec $(docker ps -q -f ancestor=mcr.microsoft.com/mssql/server:2022-latest) \
+            /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'SmartAssets!Dev1' -C -Q "IF DB_ID('smartassets') IS NULL CREATE DATABASE smartassets"
+      - name: Migrate + seed
+        run: |
+          pnpm --filter @smart-assets/api db:migrate
+          pnpm --filter @smart-assets/api db:seed
+      - name: Integration tests
+        run: pnpm --filter @smart-assets/api test:int
