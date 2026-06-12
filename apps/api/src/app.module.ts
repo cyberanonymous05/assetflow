@@ -5,6 +5,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { AuthModule } from './auth/auth.module';
@@ -33,6 +34,19 @@ import { HealthController } from './health.controller';
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    // single-service deployment: set WEB_DIST to the built web app (apps/web/dist)
+    // and the API serves the PWA itself — no separate web server needed
+    ...(process.env.WEB_DIST
+      ? [
+          ServeStaticModule.forRoot({
+            rootPath: process.env.WEB_DIST,
+            exclude: ['/api/{*splat}', '/graphql', '/health'],
+            // the SPA route /assets collides with vite's assets/ dir — let the
+            // index.html fallback win instead of a directory redirect
+            serveStaticOptions: { redirect: false },
+          }),
+        ]
+      : []),
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,
