@@ -32,8 +32,11 @@ export const assetUpsertSchema = z.object({
   serviceEndDate: dateStr,
   warrantyStartDate: dateStr,
   warrantyEndDate: dateStr,
+  warrantyType: z.string().max(50).optional().nullable(),
   capitalisationDate: dateStr,
   poDate: dateStr,
+  metallicTagNumber: z.string().max(100).optional().nullable(),
+  isOperational: z.boolean().default(true),
 
   // Location Details
   locationId: z.string().uuid({ message: 'Location (room) is required' }),

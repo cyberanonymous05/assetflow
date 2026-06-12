@@ -36,6 +36,14 @@ export class ReportsService {
         return this.assetValue(params);
       case 'asset.categorywise':
         return this.categorywise(params);
+      case 'asset.depreciation':
+        return this.depreciationReport(params, false);
+      case 'asset.fully-depreciated':
+        return this.depreciationReport(params, true);
+      case 'asset.timeline':
+        return this.timelineReport(params);
+      case 'loan.list':
+        return this.loanReport(params);
       case 'movement.list':
         return this.movementReport(params, undefined);
       case 'movement.pending':
@@ -181,6 +189,134 @@ export class ReportsService {
         }))
         .sort((a, b) => b.assetCount - a.assetCount),
       total: grouped.length,
+    };
+  }
+
+  /** Per-asset depreciation: annual charge, accumulated to date, current book value. */
+  private async depreciationReport(params: ReportParams, fullyDepreciatedOnly: boolean): Promise<ReportResult> {
+    const where = await this.assets.advancedWhere(params, { status: { not: 'DISPOSED' } });
+    const all = await this.prisma.asset.findMany({
+      where,
+      include: { category: true, location: true },
+      orderBy: { assetCode: 'asc' },
+    });
+    const now = new Date();
+    const computed = all.map((a) => {
+      const price = Number(a.unitPrice);
+      const life = a.assetLife ?? a.category.assetLife ?? 0;
+      const book =
+        a.capitalisationDate && life > 0
+          ? currentBookValue(price, life, a.capitalisationDate, now)
+          : price;
+      return {
+        assetCode: a.assetCode,
+        description: a.description,
+        categoryName: a.category.name,
+        locationName: a.location.name,
+        capitalisationDate: a.capitalisationDate,
+        assetLife: life || '',
+        unitPrice: price,
+        annualDepreciation: life > 0 ? +(price / life).toFixed(2) : 0,
+        accumulatedDepreciation: +(price - book).toFixed(2),
+        bookValue: book,
+      };
+    });
+    const rows = (fullyDepreciatedOnly ? computed.filter((r) => r.bookValue <= 0) : computed).slice(
+      (params.page - 1) * params.pageSize,
+      params.page * params.pageSize,
+    );
+    const total = fullyDepreciatedOnly ? computed.filter((r) => r.bookValue <= 0).length : computed.length;
+    return {
+      columns: [
+        { key: 'assetCode', label: 'Asset Code' },
+        { key: 'description', label: 'Description' },
+        { key: 'categoryName', label: 'Category' },
+        { key: 'locationName', label: 'Location' },
+        { key: 'capitalisationDate', label: 'Capitalised', type: 'date' },
+        { key: 'assetLife', label: 'Life (yrs)', type: 'number' },
+        { key: 'unitPrice', label: 'Cost', type: 'currency' },
+        { key: 'annualDepreciation', label: 'Annual Dep.', type: 'currency' },
+        { key: 'accumulatedDepreciation', label: 'Accumulated', type: 'currency' },
+        { key: 'bookValue', label: 'Book Value', type: 'currency' },
+      ],
+      rows,
+      total,
+    };
+  }
+
+  /** Full audit-trail timeline for assets matching the code/description filter. */
+  private async timelineReport(params: ReportParams): Promise<ReportResult> {
+    const where = await this.assets.advancedWhere(params);
+    const assets = await this.prisma.asset.findMany({ where, select: { id: true, assetCode: true }, take: 50 });
+    if (!assets.length) return { columns: [], rows: [], total: 0 };
+    const codeById = new Map(assets.map((a) => [a.id, a.assetCode]));
+    const events = await this.prisma.auditLog.findMany({
+      where: { entityType: 'Asset', entityId: { in: assets.map((a) => a.id) } },
+      orderBy: { at: 'asc' },
+      take: 1000,
+    });
+    return {
+      columns: [
+        { key: 'assetCode', label: 'Asset' },
+        { key: 'at', label: 'When', type: 'date' },
+        { key: 'action', label: 'Event' },
+        { key: 'userName', label: 'By' },
+        { key: 'detail', label: 'Detail' },
+      ],
+      rows: events.map((e) => ({
+        assetCode: codeById.get(e.entityId ?? '') ?? '',
+        at: e.at,
+        action: e.action,
+        userName: e.userName ?? e.userId ?? '',
+        detail: (e.afterJson ?? '').slice(0, 200),
+      })),
+      total: events.length,
+    };
+  }
+
+  /** Check-In/Out register. */
+  private async loanReport(params: ReportParams): Promise<ReportResult> {
+    const where: any = {};
+    if (params.assetCode)
+      where.asset = { assetCode: { contains: params.assetCode } };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.assetLoan.findMany({
+        where,
+        include: {
+          asset: { select: { assetCode: true, description: true } },
+          custodian: { select: { name: true } },
+          issuedBy: { select: { fullName: true } },
+        },
+        orderBy: { issueDate: 'desc' },
+        skip: (params.page - 1) * params.pageSize,
+        take: params.pageSize,
+      }),
+      this.prisma.assetLoan.count({ where }),
+    ]);
+    return {
+      columns: [
+        { key: 'assetCode', label: 'Asset' },
+        { key: 'description', label: 'Description' },
+        { key: 'custodian', label: 'Issued To' },
+        { key: 'issuedBy', label: 'Issued By' },
+        { key: 'issueDate', label: 'Issued', type: 'date' },
+        { key: 'dueDate', label: 'Due', type: 'date' },
+        { key: 'returnDate', label: 'Returned', type: 'date' },
+        { key: 'status', label: 'Status' },
+        { key: 'refNo', label: 'Ref No' },
+      ],
+      rows: rows.map((l) => ({
+        assetCode: l.asset.assetCode,
+        description: l.asset.description,
+        custodian: l.custodian.name,
+        issuedBy: l.issuedBy.fullName,
+        issueDate: l.issueDate,
+        dueDate: l.dueDate,
+        returnDate: l.returnDate,
+        status: l.status,
+        refNo: l.refNo ?? '',
+      })),
+      total,
     };
   }
 

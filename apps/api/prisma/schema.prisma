@@ -86,6 +86,8 @@ model User {
   madeRequests     ApprovalRequest[] @relation("maker")
   reportTemplates  ReportTemplate[]
   scanRecords      ScanRecord[]
+  issuedLoans      AssetLoan[]       @relation("loanIssuer")
+  returnedLoans    AssetLoan[]       @relation("loanReturner")
 
   @@schema("auth")
 }
@@ -193,6 +195,7 @@ model Custodian {
   assets        Asset[]
   movementsFrom MovementRequest[] @relation("fromCustodian")
   movementsTo   MovementRequest[] @relation("toCustodian")
+  loans         AssetLoan[]
 
   @@schema("master")
 }
@@ -313,8 +316,11 @@ model Asset {
   serviceEndDate     DateTime? @db.DateTime2
   warrantyStartDate  DateTime? @db.DateTime2
   warrantyEndDate    DateTime? @db.DateTime2
+  warrantyType       String?   @db.NVarChar(50)
   capitalisationDate DateTime? @db.DateTime2
   poDate             DateTime? @db.DateTime2
+  metallicTagNumber  String?   @db.NVarChar(100)
+  isOperational      Boolean   @default(true)
 
   createdThrough String  @default("MANUAL") @db.NVarChar(50)
   jdeState       String? @db.NVarChar(50)
@@ -348,6 +354,7 @@ model Asset {
   movementItems MovementRequestAsset[]
   disposalItems DisposalRequestAsset[]
   scanRecords   ScanRecord[]
+  loans         AssetLoan[]
 
   @@index([categoryId])
   @@index([locationId])
@@ -506,6 +513,30 @@ model DisposalRequestAsset {
   asset             Asset           @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([disposalRequestId, assetId])
+  @@schema("workflow")
+}
+
+model AssetLoan {
+  id           String     @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  assetId      String     @db.UniqueIdentifier
+  asset        Asset      @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  custodianId  String     @db.UniqueIdentifier
+  custodian    Custodian  @relation(fields: [custodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  issuedById   String     @db.UniqueIdentifier
+  issuedBy     User       @relation("loanIssuer", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  returnedById String?    @db.UniqueIdentifier
+  returnedBy   User?      @relation("loanReturner", fields: [returnedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status       String     @default("ISSUED") @db.NVarChar(20)
+  issueDate    DateTime   @default(now()) @db.DateTime2
+  dueDate      DateTime?  @db.DateTime2
+  returnDate   DateTime?  @db.DateTime2
+  refNo        String?    @db.NVarChar(100)
+  workOrderNo  String?    @db.NVarChar(100)
+  remarks      String?    @db.NVarChar(1000)
+  createdAt    DateTime   @default(now()) @db.DateTime2
+
+  @@index([assetId])
+  @@index([status])
   @@schema("workflow")
 }
 

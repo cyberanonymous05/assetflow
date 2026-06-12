@@ -49,6 +49,7 @@ const NAV: NavGroup[] = [
       { to: '/assets/labels', label: 'Print Labels', icon: <Printer />, menuKey: 'assets.labels' },
       { to: '/assets/images', label: 'Image Upload', icon: <Image />, menuKey: 'assets.images' },
       { to: '/assets/movement', label: 'Asset Movement', icon: <ArrowLeftRight />, menuKey: 'assets.movement' },
+      { to: '/assets/checkinout', label: 'Check-In / Out', icon: <ArrowLeftRight className="rotate-90" />, menuKey: 'assets.checkinout' },
       { to: '/assets/disposal', label: 'Asset Disposal', icon: <Trash2 />, menuKey: 'assets.disposal' },
       { to: '/assets/import', label: 'Bulk Import', icon: <FileSpreadsheet />, menuKey: 'assets.import' },
       { to: '/maintenance', label: 'Maintenance', icon: <Wrench />, menuKey: 'assets.register' },

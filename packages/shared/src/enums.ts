@@ -10,8 +10,18 @@ export type AssetType = (typeof ASSET_TYPES)[number];
 export const REGISTER_AS = ['PARENT', 'CHILD'] as const;
 export type RegisterAs = (typeof REGISTER_AS)[number];
 
-export const ASSET_STATUSES = ['ACTIVE', 'IN_MOVEMENT', 'IN_DISPOSAL', 'DISPOSED', 'RETIRED'] as const;
+export const ASSET_STATUSES = [
+  'ACTIVE',
+  'IN_MOVEMENT',
+  'IN_DISPOSAL',
+  'DISPOSED',
+  'RETIRED',
+  'CHECKED_OUT',
+] as const;
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
+
+export const LOAN_STATUSES = ['ISSUED', 'RETURNED'] as const;
+export type LoanStatus = (typeof LOAN_STATUSES)[number];
 
 export const APPROVAL_TYPES = ['MOVEMENT', 'DISPOSAL'] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];

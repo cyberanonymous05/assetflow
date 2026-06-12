@@ -13,6 +13,7 @@ import { AssetModifyListPage } from '@/features/assets/AssetModifyListPage';
 import { PrintLabelsPage } from '@/features/assets/PrintLabelsPage';
 import { ImageUploadPage } from '@/features/assets/ImageUploadPage';
 import { MovementPage } from '@/features/assets/MovementPage';
+import { CheckInOutPage } from '@/features/assets/CheckInOutPage';
 import { DisposalPage } from '@/features/assets/DisposalPage';
 import { ImportWizardPage } from '@/features/assets/ImportWizardPage';
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage';
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="assets/labels" element={<PrintLabelsPage />} />
         <Route path="assets/images" element={<ImageUploadPage />} />
         <Route path="assets/movement" element={<MovementPage />} />
+        <Route path="assets/checkinout" element={<CheckInOutPage />} />
         <Route path="assets/disposal" element={<DisposalPage />} />
         <Route path="assets/import" element={<ImportWizardPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />

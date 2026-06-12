@@ -16,6 +16,7 @@ import { HierarchyModule } from './hierarchy/hierarchy.module';
 import { UsersModule } from './users/users.module';
 import { AssetsModule } from './assets/assets.module';
 import { ApprovalsModule } from './approvals/approvals.module';
+import { LoansModule } from './loans/loans.module';
 import { ImportsModule } from './imports/imports.module';
 import { ReportsModule } from './reports/reports.module';
 import { DashboardModule } from './dashboard/dashboard.module';
@@ -50,6 +51,7 @@ import { HealthController } from './health.controller';
     UsersModule,
     AssetsModule,
     ApprovalsModule,
+    LoansModule,
     ImportsModule,
     ReportsModule,
     DashboardModule,

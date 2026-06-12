@@ -204,6 +204,23 @@ export function AssetFormPage({ mode }: { mode: 'create' | 'edit' }) {
             <Field label="Asset No. / Ref Code"><Input {...form.register('assetNo')} /></Field>
             <Field label="Ref Code"><Input {...form.register('refCode')} /></Field>
             <Field label="Manufacturer Serial No"><Input {...form.register('serialNo')} /></Field>
+            <Field label="Metallic Tag Number"><Input {...form.register('metallicTagNumber')} /></Field>
+            <Field label="Warranty Type"><Input {...form.register('warrantyType')} placeholder="e.g. Standard / Extended / AMC" /></Field>
+            <Field label="Operational">
+              <Controller
+                control={form.control}
+                name="isOperational"
+                render={({ field }) => (
+                  <Select value={field.value === false ? 'false' : 'true'} onValueChange={(v) => field.onChange(v === 'true')}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="true">Operational</SelectItem>
+                      <SelectItem value="false">Not operational</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
             <Field label="Asset Life (years)" error={err('assetLife')}>
               <Input type="number" min={0} {...form.register('assetLife')} />
             </Field>

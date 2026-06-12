@@ -32,11 +32,14 @@ export function statusVariant(status: string): BadgeProps['variant'] {
     case 'APPROVED':
     case 'SCANNED':
     case 'DONE':
+    case 'RETURNED':
       return 'success';
     case 'IN_MOVEMENT':
     case 'IN_DISPOSAL':
     case 'PENDING':
     case 'DUE':
+    case 'CHECKED_OUT':
+    case 'ISSUED':
       return 'warning';
     case 'DISPOSED':
     case 'REJECTED':

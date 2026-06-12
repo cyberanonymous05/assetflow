@@ -41,6 +41,10 @@ export const REPORT_TREE: ReportDef[] = [
   { key: 'asset.value', name: 'Asset Value Report', group: 'Asset Reports', params: ['assetFilter', 'category', 'location', 'orgRefs', 'capitalisedRange'] },
   { key: 'asset.categorywise', name: 'Categorywise Report', group: 'Asset Reports', params: ['category', 'location'] },
   { key: 'asset.fixed-register', name: 'Fixed Asset Register', group: 'Asset Reports', params: ['assetFilter', 'category', 'location', 'orgRefs', 'capitalisedRange'] },
+  { key: 'asset.depreciation', name: 'Depreciation Report', group: 'Asset Reports', params: ['assetFilter', 'category', 'location', 'capitalisedRange'] },
+  { key: 'asset.fully-depreciated', name: 'Fully Depreciated Assets', group: 'Asset Reports', params: ['category', 'location', 'orgRefs'] },
+  { key: 'asset.timeline', name: 'Asset Timeline', group: 'Asset Reports', params: ['assetFilter'] },
+  { key: 'loan.list', name: 'Check-In/Out Register', group: 'Asset Reports', params: ['assetFilter'] },
   // movement reports
   { key: 'movement.list', name: 'Asset Movement', group: 'Movement Reports', params: ['assetFilter', 'movementType', 'movedRange', 'location'] },
   { key: 'movement.pending', name: 'Pending Movement Approvals', group: 'Movement Reports', params: ['movedRange'] },

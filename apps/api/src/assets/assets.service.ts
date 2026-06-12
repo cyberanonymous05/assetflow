@@ -79,6 +79,7 @@ export class AssetsService {
         OR: [
           { assetCode: { contains: adv.assetCode } },
           { assetNo: { contains: adv.assetCode } },
+          { metallicTagNumber: { contains: adv.assetCode } },
           { barcodes: { some: { value: { contains: adv.assetCode } } } },
         ],
       });
@@ -278,8 +279,11 @@ export class AssetsService {
       serviceEndDate: toDate(input.serviceEndDate),
       warrantyStartDate: toDate(input.warrantyStartDate),
       warrantyEndDate: toDate(input.warrantyEndDate),
+      warrantyType: input.warrantyType ?? null,
       capitalisationDate: toDate(input.capitalisationDate),
       poDate: toDate(input.poDate),
+      metallicTagNumber: input.metallicTagNumber ?? null,
+      isOperational: input.isOperational ?? true,
       departmentId: input.departmentId ?? null,
       custodianId: input.custodianId ?? null,
       supplierId: input.supplierId ?? null,

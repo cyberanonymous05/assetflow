@@ -1,5 +1,22 @@
 import { z } from 'zod';
 
+/** Check-In/Out (asset loan) — modernizes legacy CheckInOut + Issue/Receive Tools */
+export const loanIssueSchema = z.object({
+  assetIds: z.array(z.string().uuid()).min(1, 'Select at least one asset'),
+  custodianId: z.string().uuid({ message: 'Issued-to custodian is required' }),
+  dueDate: z.string().optional().nullable(),
+  refNo: z.string().max(100).optional().nullable(),
+  workOrderNo: z.string().max(100).optional().nullable(),
+  remarks: z.string().max(1000).optional().nullable(),
+});
+export type LoanIssueInput = z.infer<typeof loanIssueSchema>;
+
+export const loanReturnSchema = z.object({
+  loanIds: z.array(z.string().uuid()).min(1),
+  remarks: z.string().max(1000).optional().nullable(),
+});
+export type LoanReturnInput = z.infer<typeof loanReturnSchema>;
+
 export const maintenanceScheduleSchema = z.object({
   assetId: z.string().uuid(),
   title: z.string().min(1).max(200),
