@@ -1,35 +1,138 @@
 import * as React from 'react';
-import type { AdvancedFilter } from '@smart-assets/shared';
+import type { AdvancedFilter, HierarchyNode } from '@smart-assets/shared';
+import { LOCATION_LEVELS, currentBookValue } from '@smart-assets/shared';
 import { Badge, statusVariant } from '@/components/ui/badge';
 import { DataGrid, type GridColumn } from '@/components/grid/DataGrid';
 import { useGridState, useListQuery } from '@/components/grid/useGrid';
 import { AdvancedFilterButton } from '@/components/filter/AdvancedFilter';
-import { formatMoney } from '@/lib/utils';
+import { useHierarchyTree } from '@/components/hierarchy/HierarchyPicker';
+import { formatDate, formatMoney } from '@/lib/utils';
 
 export interface AssetRow {
   id: string;
   assetCode: string;
   description: string;
   status: string;
+  assetType: string;
+  registerAs: string;
   unitPrice: string | number;
   quantity: number;
-  category?: { name: string };
-  location?: { name: string };
+  assetNo?: string | null;
+  refCode?: string | null;
+  serialNo?: string | null;
+  metallicTagNumber?: string | null;
+  assetLife?: number | null;
+  poNumber?: string | null;
+  poDate?: string | null;
+  invoiceNumber?: string | null;
+  invoiceDate?: string | null;
+  deliveryDate?: string | null;
+  expiryDate?: string | null;
+  serviceStartDate?: string | null;
+  serviceEndDate?: string | null;
+  warrantyStartDate?: string | null;
+  warrantyEndDate?: string | null;
+  warrantyType?: string | null;
+  capitalisationDate?: string | null;
+  isOperational?: boolean;
+  remarks?: string | null;
+  createdAt?: string;
+  category?: { name: string; path?: string };
+  location?: { name: string; path?: string };
   department?: { name: string } | null;
   custodian?: { name: string } | null;
+  supplier?: { name: string } | null;
+  manufacturer?: { name: string } | null;
+  barcodes?: { value: string }[];
   [k: string]: unknown;
 }
 
-export const ASSET_COLUMNS: GridColumn<AssetRow>[] = [
-  { key: 'assetCode', label: 'Asset Code', render: (r) => <span className="font-mono text-xs">{r.assetCode}</span> },
-  { key: 'description', label: 'Description' },
-  { key: 'category', label: 'Category', sortable: false, render: (r) => r.category?.name },
-  { key: 'location', label: 'Location', sortable: false, render: (r) => r.location?.name },
-  { key: 'department', label: 'Department', sortable: false, render: (r) => r.department?.name },
-  { key: 'custodian', label: 'Custodian', sortable: false, render: (r) => r.custodian?.name },
-  { key: 'status', label: 'Status', render: (r) => <Badge variant={statusVariant(r.status)}>{r.status}</Badge> },
-  { key: 'unitPrice', label: 'Unit Price', render: (r) => formatMoney(r.unitPrice) },
-];
+/** id→name lookup across the whole location tree (cached query, ~hundreds of nodes). */
+function useLocationNames(): Map<string, string> {
+  const { data: tree = [] } = useHierarchyTree('location');
+  return React.useMemo(() => {
+    const m = new Map<string, string>();
+    const walk = (nodes: HierarchyNode[]) => {
+      for (const n of nodes) {
+        m.set(n.id, n.name);
+        if (n.children?.length) walk(n.children);
+      }
+    };
+    walk(tree);
+    return m;
+  }, [tree]);
+}
+
+/** Builds the full column set; the location chain (Company…Room) needs the name map. */
+function buildColumns(locNames: Map<string, string>): GridColumn<AssetRow>[] {
+  const chainName = (row: AssetRow, level: number) => {
+    const ids = (row.location?.path ?? '').split('/').filter(Boolean);
+    return locNames.get(ids[level] ?? '') ?? '';
+  };
+  const date = (key: keyof AssetRow, label: string): GridColumn<AssetRow> => ({
+    key: String(key),
+    label,
+    hidden: true,
+    render: (r) => formatDate(r[key] as string),
+  });
+
+  return [
+    { key: 'assetCode', label: 'Asset Code', render: (r) => <span className="font-mono text-xs">{r.assetCode}</span> },
+    { key: 'description', label: 'Description' },
+    { key: 'barcodes', label: 'Barcode', sortable: false, hidden: true, render: (r) => <span className="font-mono text-xs">{r.barcodes?.map((b) => b.value).join(', ')}</span> },
+    { key: 'assetNo', label: 'Reference Code', hidden: true },
+    { key: 'serialNo', label: 'Serial No', hidden: true },
+    { key: 'metallicTagNumber', label: 'Metallic Tag', hidden: true },
+    { key: 'category', label: 'Category', sortable: false, render: (r) => r.category?.name },
+    // full legacy location chain — Company / Site / Building / Floor / Room
+    ...LOCATION_LEVELS.map((label, level): GridColumn<AssetRow> => ({
+      key: `loc${level}`,
+      label,
+      sortable: false,
+      filterable: false,
+      hidden: level !== 1 && level !== 4, // Site + Room visible like the legacy grid
+      render: (r) => (level === 4 ? r.location?.name : chainName(r, level)),
+    })),
+    { key: 'department', label: 'Department', sortable: false, render: (r) => r.department?.name },
+    { key: 'custodian', label: 'Custodian', sortable: false, render: (r) => r.custodian?.name },
+    { key: 'supplier', label: 'Supplier', sortable: false, hidden: true, render: (r) => r.supplier?.name },
+    { key: 'manufacturer', label: 'Manufacturer', sortable: false, hidden: true, render: (r) => r.manufacturer?.name },
+    { key: 'status', label: 'Status', render: (r) => <Badge variant={statusVariant(r.status)}>{r.status}</Badge> },
+    { key: 'assetType', label: 'Asset Type', hidden: true },
+    { key: 'registerAs', label: 'Register As', hidden: true },
+    { key: 'quantity', label: 'Qty', hidden: true },
+    { key: 'unitPrice', label: 'Unit Price', render: (r) => formatMoney(r.unitPrice) },
+    {
+      key: 'bookValue',
+      label: 'Book Value',
+      sortable: false,
+      filterable: false,
+      hidden: true,
+      render: (r) =>
+        formatMoney(
+          r.capitalisationDate && r.assetLife
+            ? currentBookValue(Number(r.unitPrice), r.assetLife, new Date(r.capitalisationDate))
+            : Number(r.unitPrice),
+        ),
+    },
+    { key: 'assetLife', label: 'Asset Life (yrs)', hidden: true },
+    { key: 'poNumber', label: 'PO Number', hidden: true },
+    date('poDate', 'PO Date'),
+    { key: 'invoiceNumber', label: 'Invoice No', hidden: true },
+    date('invoiceDate', 'Invoice Date'),
+    date('deliveryDate', 'Delivery Date'),
+    date('capitalisationDate', 'Capitalisation Date'),
+    date('warrantyStartDate', 'Warranty Start'),
+    date('warrantyEndDate', 'Warranty End'),
+    { key: 'warrantyType', label: 'Warranty Type', hidden: true },
+    date('serviceStartDate', 'Service Start'),
+    date('serviceEndDate', 'Service End'),
+    date('expiryDate', 'Expiry Date'),
+    { key: 'isOperational', label: 'Operational', hidden: true, render: (r) => (r.isOperational === false ? 'No' : 'Yes') },
+    { key: 'remarks', label: 'Remarks', hidden: true },
+    date('createdAt', 'Create Date'),
+  ];
+}
 
 interface AssetPickerGridProps {
   selected: string[];
@@ -42,18 +145,20 @@ interface AssetPickerGridProps {
   exportName?: string;
 }
 
-/** Multi-select asset grid + Advanced Filter — shared by labels/images/movement/disposal. */
+/** Multi-select asset grid + Advanced Filter — shared by all asset screens. */
 export function AssetPickerGrid({
   selected,
   onSelectedChange,
   bulkActions,
   status,
-  columns = ASSET_COLUMNS,
+  columns,
   onRowClick,
   exportName = 'assets',
 }: AssetPickerGridProps) {
   const [state, setState] = useGridState({ pageSize: 25 });
   const [advanced, setAdvanced] = React.useState<AdvancedFilter>({});
+  const locNames = useLocationNames();
+  const allColumns = React.useMemo(() => columns ?? buildColumns(locNames), [columns, locNames]);
   const effective = React.useMemo(
     () => ({ ...advanced, ...(status ? { status } : {}) }),
     [advanced, status],
@@ -64,7 +169,7 @@ export function AssetPickerGrid({
 
   return (
     <DataGrid
-      columns={columns}
+      columns={allColumns}
       rows={data?.rows ?? []}
       total={data?.total ?? 0}
       state={state}
@@ -80,3 +185,6 @@ export function AssetPickerGrid({
     />
   );
 }
+
+// kept for pages that want the compact column set
+export const ASSET_COLUMNS: GridColumn<AssetRow>[] = buildColumns(new Map());

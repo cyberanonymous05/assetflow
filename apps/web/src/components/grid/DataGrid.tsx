@@ -45,6 +45,8 @@ export interface GridColumn<T> {
   sortable?: boolean;
   filterable?: boolean;
   width?: string;
+  /** start hidden; the user can enable it from the Columns menu */
+  hidden?: boolean;
 }
 
 export interface GridState {
@@ -90,7 +92,9 @@ export function DataGrid<T extends { id: string }>(props: DataGridProps<T>) {
   } = props;
 
   const [columnOrder, setColumnOrder] = React.useState<string[]>(columns.map((c) => c.key));
-  const [hidden, setHidden] = React.useState<Set<string>>(new Set());
+  const [hidden, setHidden] = React.useState<Set<string>>(
+    () => new Set(columns.filter((c) => c.hidden).map((c) => c.key)),
+  );
   const [expanded, setExpanded] = React.useState<Set<string>>(new Set());
   const [groupBy, setGroupBy] = React.useState<string | null>(null);
   const [searchDraft, setSearchDraft] = React.useState(state.search);
