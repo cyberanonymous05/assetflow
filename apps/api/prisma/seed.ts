@@ -10,6 +10,8 @@ import { MENU_KEYS, REPORT_KEYS } from '@smart-assets/shared';
 
 const prisma = new PrismaClient();
 const DEFAULT_PASSWORD = process.env.SEED_PASSWORD ?? 'Password1!';
+/** SEED_DEMO_DATA=false seeds only logins/groups/settings — for real (migrated) data. */
+const seedDemo = process.env.SEED_DEMO_DATA !== 'false';
 
 async function main() {
   console.log('Seeding Smart Assets…');
@@ -29,7 +31,7 @@ async function main() {
   ]);
 
   // ── departments ──
-  const departments = await Promise.all(
+  const departments = !seedDemo ? [] : await Promise.all(
     [
       ['D-100', 'Information Technology'],
       ['D-200', 'Finance'],
@@ -43,7 +45,7 @@ async function main() {
   );
 
   // ── custodians ──
-  const custodians = await Promise.all(
+  const custodians = !seedDemo ? [] : await Promise.all(
     [
       ['C-01', 'Aisha Rahman', 'aisha@example.com', 0],
       ['C-02', 'Brian Chen', 'brian@example.com', 0],
@@ -72,36 +74,36 @@ async function main() {
   const admin = await upsertUser({
     userId: 'admin', fullName: 'System Administrator', email: 'admin@example.com',
     userType: 'ADMIN', approveLevel: 9, userGroupId: adminGroup.id, passwordHash,
-    canDelete: true, departmentId: departments[0].id,
+    canDelete: true, departmentId: departments[0]?.id,
   });
   const approver1 = await upsertUser({
     userId: 'approver1', fullName: 'Lena Approver (L1)', email: 'approver1@example.com',
     userType: 'USER', approveLevel: 1, userGroupId: approverGroup.id, passwordHash,
-    departmentId: departments[1].id,
+    departmentId: departments[1]?.id,
   });
   const approver2 = await upsertUser({
     userId: 'approver2', fullName: 'Omar Approver (L2)', email: 'approver2@example.com',
     userType: 'USER', approveLevel: 2, userGroupId: approverGroup.id, passwordHash,
-    departmentId: departments[1].id,
+    departmentId: departments[1]?.id,
   });
   const maker = await upsertUser({
     userId: 'maker', fullName: 'Maya Maker', email: 'maker@example.com',
     userType: 'USER', approveLevel: 0, userGroupId: makerGroup.id, passwordHash,
-    departmentId: departments[2].id, custodianId: custodians[0].id,
+    departmentId: departments[2]?.id, custodianId: custodians[0]?.id,
   });
 
   // ── suppliers / manufacturers / disposal reasons / inventory batches ──
-  const suppliers = await upsertCodeNames(prisma.supplier, [
+  const suppliers = !seedDemo ? [] : await upsertCodeNames(prisma.supplier, [
     ['S-01', 'TechSource Ltd'], ['S-02', 'Global Office Supply'], ['S-03', 'Industrial Partners'],
     ['S-04', 'Prime Vendors'], ['S-05', 'Metro Equipment Co'],
   ]);
-  const manufacturers = await upsertCodeNames(prisma.manufacturer, [
+  const manufacturers = !seedDemo ? [] : await upsertCodeNames(prisma.manufacturer, [
     ['M-01', 'Dell'], ['M-02', 'HP'], ['M-03', 'Cisco'], ['M-04', 'Steelcase'], ['M-05', 'Toyota Industries'],
   ]);
-  const disposalReasons = await upsertCodeNames(prisma.disposalReason, [
+  const disposalReasons = !seedDemo ? [] : await upsertCodeNames(prisma.disposalReason, [
     ['DR-01', 'End of life'], ['DR-02', 'Damaged beyond repair'], ['DR-03', 'Obsolete technology'], ['DR-04', 'Sold'],
   ]);
-  const batches = await upsertCodeNames(prisma.inventoryBatch, [
+  const batches = !seedDemo ? [] : await upsertCodeNames(prisma.inventoryBatch, [
     ['INV-2026-Q1', 'Q1 2026 Physical Audit'], ['INV-2026-Q2', 'Q2 2026 Physical Audit'],
   ]);
 
@@ -121,7 +123,7 @@ async function main() {
   } as const;
   const leafCategories: { id: string; name: string }[] = [];
   let catCode = 0;
-  for (const [l0, l1s] of Object.entries(catTree)) {
+  for (const [l0, l1s] of seedDemo ? Object.entries(catTree) : []) {
     const c0 = await upsertCat(l0, `CAT-${++catCode}`, null, 10);
     for (const [l1, l2s] of Object.entries(l1s)) {
       const c1 = await upsertCat(l1, `CAT-${++catCode}`, c0, 8);
@@ -140,10 +142,10 @@ async function main() {
     { name: 'Riverside Campus', code: 'SITE-A', lat: 25.2048, lng: 55.2708 },
     { name: 'Harbor Point', code: 'SITE-B', lat: 25.0764, lng: 55.133 },
   ];
-  const company = await upsertLoc('Acme Holdings', 'CO-1', null, null, null);
+  const company = seedDemo ? await upsertLoc('Acme Holdings', 'CO-1', null, null, null) : null;
   const rooms: { id: string; name: string; code: string }[] = [];
   let locCode = 0;
-  for (const site of sites) {
+  for (const site of seedDemo ? sites : []) {
     const s = await upsertLoc(site.name, site.code, company, site.lat, site.lng);
     for (let b = 1; b <= 2; b++) {
       const bld = await upsertLoc(`Building ${b}`, `${site.code}-B${b}`, s, site.lat + b * 0.002, site.lng + b * 0.002);
@@ -185,7 +187,7 @@ async function main() {
 
   // ── assets (~150) ──
   const assetCount = await prisma.asset.count();
-  if (assetCount < 150) {
+  if (seedDemo && assetCount < 150) {
     const descriptors = [
       'Latitude 7440 Laptop', 'EliteBook 840', 'Precision Tower', 'OptiPlex 7010',
       'Catalyst 9300 Switch', 'ISR 4331 Router', 'Task Chair Ergo', 'Executive Chair Lux',
@@ -250,7 +252,7 @@ async function main() {
   }
 
   // ── parent/child sample ──
-  const parent = await prisma.asset.findUnique({ where: { assetCode: 'AST-00001' } });
+  const parent = seedDemo ? await prisma.asset.findUnique({ where: { assetCode: 'AST-00001' } }) : null;
   if (parent) {
     await prisma.asset.updateMany({
       where: { assetCode: { in: ['AST-00002', 'AST-00003'] } },
@@ -260,7 +262,7 @@ async function main() {
 
   // ── pending approvals (movements + disposals) ──
   const pendingMovements = await prisma.approvalRequest.count({ where: { type: 'MOVEMENT', status: 'PENDING' } });
-  if (pendingMovements < 3) {
+  if (seedDemo && pendingMovements < 3) {
     for (let m = 0; m < 3; m++) {
       const assets = await prisma.asset.findMany({ where: { status: 'ACTIVE' }, skip: 10 + m * 4, take: 2 });
       if (assets.length < 2) break;
@@ -290,7 +292,7 @@ async function main() {
   }
 
   const pendingDisposals = await prisma.approvalRequest.count({ where: { type: 'DISPOSAL', status: 'PENDING' } });
-  if (pendingDisposals < 2) {
+  if (seedDemo && pendingDisposals < 2) {
     for (let d = 0; d < 2; d++) {
       const assets = await prisma.asset.findMany({ where: { status: 'ACTIVE' }, skip: 60 + d * 3, take: 2 });
       if (assets.length < 2) break;
@@ -315,7 +317,7 @@ async function main() {
 
   // ── scan records for inventory reports ──
   const scanCount = await prisma.scanRecord.count();
-  if (scanCount < 30) {
+  if (seedDemo && scanCount < 30) {
     const scannable = await prisma.asset.findMany({ take: 25, include: { barcodes: true } });
     for (const [i, a] of scannable.entries()) {
       await prisma.scanRecord.create({
@@ -347,7 +349,7 @@ async function main() {
 
   // ── maintenance schedules ──
   const maint = await prisma.maintenanceSchedule.count();
-  if (maint < 5) {
+  if (seedDemo && maint < 5) {
     const targets = await prisma.asset.findMany({ take: 5, skip: 30 });
     const titles = ['Annual service', 'Filter replacement', 'Safety inspection', 'Firmware update', 'Deep clean'];
     for (const [i, a] of targets.entries()) {
