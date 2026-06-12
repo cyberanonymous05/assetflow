@@ -43,7 +43,7 @@ export type ScanSubmitInput = z.infer<typeof scanSubmitSchema>;
 
 export const orgSettingsSchema = z.object({
   orgName: z.string().min(1).max(200),
-  currency: z.string().min(1).max(10).default('USD'),
+  currency: z.string().min(1).max(10).default('BHD'),
   depreciationMethod: z.enum(['STRAIGHT_LINE', 'DECLINING_BALANCE']).default('STRAIGHT_LINE'),
   decliningRate: z.coerce.number().min(0).max(1).default(0.2),
   warrantyAlertDays: z.coerce.number().int().min(1).default(30),

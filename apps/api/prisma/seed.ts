@@ -372,7 +372,7 @@ async function main() {
     create: {
       key: 'org',
       value: JSON.stringify({
-        orgName: 'Acme Holdings', currency: 'USD', depreciationMethod: 'STRAIGHT_LINE',
+        orgName: 'Acme Holdings', currency: 'BHD', depreciationMethod: 'STRAIGHT_LINE',
         decliningRate: 0.2, warrantyAlertDays: 30, maintenanceAlertDays: 7,
       }),
     },

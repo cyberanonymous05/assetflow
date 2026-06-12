@@ -11,7 +11,7 @@ export function formatDate(d: string | Date | null | undefined): string {
   return isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 }
 
-export function formatMoney(n: number | string | null | undefined, currency = 'USD'): string {
+export function formatMoney(n: number | string | null | undefined, currency = 'BHD'): string {
   const v = Number(n ?? 0);
   return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(v);
 }

@@ -111,7 +111,7 @@ export function DashboardPage() {
               <p className="py-16 text-center text-sm text-muted-foreground">No data for this selection</p>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                <ResponsiveContainer width="100%" height={260}>
+                <ResponsiveContainer width="100%" height={Math.max(280, breakdown.length * 30)}>
                   <PieChart>
                     <Pie
                       data={breakdown}
@@ -130,10 +130,18 @@ export function DashboardPage() {
                     <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={breakdown} layout="vertical" margin={{ left: 24 }}>
+                {/* one row of height per bar so long category names never overlap */}
+                <ResponsiveContainer width="100%" height={Math.max(280, breakdown.length * 30)}>
+                  <BarChart data={breakdown} layout="vertical" margin={{ left: 8, right: 16 }} barCategoryGap={6}>
                     <XAxis type="number" hide />
-                    <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={170}
+                      interval={0}
+                      tick={{ fontSize: 11 }}
+                      tickFormatter={(v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v)}
+                    />
                     <Tooltip />
                     <Bar dataKey="count" radius={[0, 4, 4, 0]} onClick={(d: any) => drillInto(d?.payload ?? d)} cursor="pointer">
                       {breakdown.map((_: any, i: number) => (
