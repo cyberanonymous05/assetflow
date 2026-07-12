@@ -17,6 +17,8 @@ export const ASSET_STATUSES = [
   'DISPOSED',
   'RETIRED',
   'CHECKED_OUT',
+  'UNDER_MAINTENANCE',
+  'LOST',
 ] as const;
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
 
@@ -54,6 +56,18 @@ export const NOTIFICATION_TYPES = [
   'APPROVAL_DECIDED',
   'WARRANTY_EXPIRY',
   'MAINTENANCE_DUE',
+  'MAINTENANCE_REQUESTED',
+  'MAINTENANCE_APPROVED',
+  'MAINTENANCE_REJECTED',
+  'MAINTENANCE_ASSIGNED',
+  'MAINTENANCE_RESOLVED',
+  'BOOKING_CONFIRMED',
+  'BOOKING_CANCELLED',
+  'BOOKING_REMINDER',
+  'ASSET_ASSIGNED',
+  'TRANSFER_APPROVED',
+  'OVERDUE_RETURN',
+  'AUDIT_DISCREPANCY',
   'ACTIVITY_DUE',
   'IMPORT_COMPLETED',
   'REPORT_READY',
@@ -62,6 +76,39 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export const MAINTENANCE_STATUSES = ['SCHEDULED', 'DUE', 'OVERDUE', 'DONE', 'CANCELLED'] as const;
 export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];
+
+/** Repair-request approval workflow (Screen 7). */
+export const MAINTENANCE_REQUEST_STATUSES = [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'ASSIGNED',
+  'IN_PROGRESS',
+  'RESOLVED',
+] as const;
+export type MaintenanceRequestStatus = (typeof MAINTENANCE_REQUEST_STATUSES)[number];
+
+export const MAINTENANCE_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+export type MaintenancePriority = (typeof MAINTENANCE_PRIORITIES)[number];
+
+/** Resource-booking lifecycle (Screen 6). */
+export const BOOKING_STATUSES = [
+  'UPCOMING',
+  'ONGOING',
+  'COMPLETED',
+  'CANCELLED',
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** Audit-cycle workflow (Screen 8). */
+export const AUDIT_CYCLE_STATUSES = ['OPEN', 'CLOSED'] as const;
+export type AuditCycleStatus = (typeof AUDIT_CYCLE_STATUSES)[number];
+
+export const AUDIT_ITEM_RESULTS = ['PENDING', 'VERIFIED', 'MISSING', 'DAMAGED'] as const;
+export type AuditItemResult = (typeof AUDIT_ITEM_RESULTS)[number];
+
+export const AUDIT_SCOPE_TYPES = ['DEPARTMENT', 'LOCATION', 'ALL'] as const;
+export type AuditScopeType = (typeof AUDIT_SCOPE_TYPES)[number];
 
 export const CUSTOM_FIELD_TYPES = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN'] as const;
 export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];

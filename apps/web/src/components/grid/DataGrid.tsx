@@ -243,10 +243,10 @@ export function DataGrid<T extends { id: string }>(props: DataGridProps<T>) {
       )}
 
       {/* table */}
-      <div className="rounded-lg border bg-card shadow-soft">
+      <div className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-xl shadow-xl shadow-black/5 overflow-hidden">
         <Table>
-          <TableHeader>
-            <TableRow>
+          <TableHeader className="bg-muted/40 backdrop-blur-md">
+            <TableRow className="border-b border-border/50 hover:bg-transparent">
               {selectable && (
                 <TableHead className="w-10">
                   <Checkbox

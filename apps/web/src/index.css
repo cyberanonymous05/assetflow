@@ -8,39 +8,39 @@
     --foreground: 200 50% 10%;
     --card: 0 0% 100%;
     --card-foreground: 200 50% 10%;
-    --primary: 175 77% 26%; /* teal-700 — brand continuity */
+    --primary: 152 76% 40%;
     --primary-foreground: 0 0% 100%;
     --secondary: 173 30% 94%;
     --secondary-foreground: 175 60% 20%;
     --muted: 180 12% 95%;
     --muted-foreground: 200 12% 42%;
-    --accent: 160 84% 39%; /* emerald-500 */
+    --accent: 152 76% 45%; 
     --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
     --border: 190 15% 88%;
     --input: 190 15% 84%;
-    --ring: 175 77% 30%;
+    --ring: 152 76% 40%;
   }
 
   .dark {
-    --background: 200 35% 8%;
-    --foreground: 180 15% 92%;
-    --card: 200 30% 11%;
-    --card-foreground: 180 15% 92%;
-    --primary: 172 66% 50%; /* teal-400 pops on dark */
-    --primary-foreground: 200 50% 8%;
-    --secondary: 196 25% 16%;
-    --secondary-foreground: 175 30% 85%;
-    --muted: 200 22% 15%;
-    --muted-foreground: 195 12% 60%;
-    --accent: 160 70% 45%;
-    --accent-foreground: 200 50% 8%;
-    --destructive: 0 62% 48%;
+    --background: 240 10% 4%; /* Deeper, richer black */
+    --foreground: 240 5% 96%;
+    --card: 240 10% 7%; /* Slightly lighter than background */
+    --card-foreground: 240 5% 96%;
+    --primary: 152 76% 45%; /* Vibrant emerald */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 10% 12%;
+    --secondary-foreground: 240 5% 85%;
+    --muted: 240 10% 14%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 152 76% 50%;
+    --accent-foreground: 240 10% 8%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 200 20% 20%;
-    --input: 200 20% 24%;
-    --ring: 172 66% 50%;
+    --border: 240 10% 14%;
+    --input: 240 10% 18%;
+    --ring: 152 76% 45%;
   }
 
   * {
@@ -48,6 +48,7 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: 'Outfit', sans-serif;
   }
 }
 

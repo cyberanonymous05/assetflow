@@ -14,20 +14,59 @@ export class DashboardService {
   async kpis() {
     const cached = await this.redis.getJson<object>('dash:kpis');
     if (cached) return cached;
-    const [totalAssets, pendingMovements, pendingDisposals, totalValue] = await Promise.all([
-      this.prisma.asset.count({ where: { status: { not: 'DISPOSED' } } }),
-      this.prisma.approvalRequest.count({ where: { type: 'MOVEMENT', status: 'PENDING' } }),
-      this.prisma.approvalRequest.count({ where: { type: 'DISPOSAL', status: 'PENDING' } }),
-      this.prisma.asset.aggregate({
-        where: { status: { not: 'DISPOSED' } },
-        _sum: { unitPrice: true },
-      }),
-    ]);
+
+    // "Available" vs "Allocated": Status could be ACTIVE (not loaned) vs Loaned/Allocated.
+    // For simplicity, let's say an asset is allocated if it has an active AssetLoan.
+    // We don't have an "Available" status, so we count Total ACTIVE - Allocated.
+    const totalActive = await this.prisma.asset.count({ where: { status: 'ACTIVE' } });
+    const allocated = await this.prisma.assetLoan.count({ where: { status: 'ISSUED' } });
+    const available = Math.max(0, totalActive - allocated);
+
+    const activeBookings = await this.prisma.resourceBooking.count({
+      where: { status: 'BOOKED', endTime: { gte: new Date() } },
+    });
+
+    const pendingTransfers = await this.prisma.approvalRequest.count({
+      where: { type: 'MOVEMENT', status: 'PENDING' },
+    });
+
+    const upcomingReturns = await this.prisma.assetLoan.count({
+      where: { status: 'ISSUED', dueDate: { lte: addDays(new Date(), 7), gte: new Date() } },
+    });
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date(todayStart);
+    todayEnd.setDate(todayEnd.getDate() + 1);
+
+    const maintenanceToday = await this.prisma.maintenanceSchedule.count({
+      where: { status: 'SCHEDULED', dueDate: { gte: todayStart, lt: todayEnd } },
+    });
+    const maintenanceOverdue = await this.prisma.maintenanceSchedule.count({
+      where: { status: 'SCHEDULED', dueDate: { lt: todayStart } },
+    });
+
+    const recentActivityRaw = await this.prisma.auditLog.findMany({
+      orderBy: { at: 'desc' },
+      take: 10,
+    });
+    const recentActivity = recentActivityRaw.map((a) => ({
+      id: a.id,
+      user: a.userName ?? 'System',
+      action: a.action,
+      target: `${a.entityType} ${a.entityId}`,
+      time: a.at.toISOString(),
+    }));
+
     const result = {
-      totalAssets,
-      pendingMovements,
-      pendingDisposals,
-      totalValue: Number(totalValue._sum.unitPrice ?? 0),
+      available,
+      allocated,
+      activeBookings,
+      pendingTransfers,
+      upcomingReturns,
+      maintenanceToday,
+      maintenanceOverdue,
+      recentActivity,
     };
     await this.redis.setJson('dash:kpis', result, 30);
     return result;

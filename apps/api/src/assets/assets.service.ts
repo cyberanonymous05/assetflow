@@ -151,12 +151,18 @@ export class AssetsService {
 
   async create(input: AssetUpsertInput, user: AuthUser) {
     await this.validateRefs(input);
+    let assetCode = input.assetCode;
+    if (!assetCode) {
+      const count = await this.prisma.asset.count();
+      assetCode = `AF-${String(count + 1).padStart(4, '0')}`;
+      input.assetCode = assetCode;
+    }
     try {
       const row = await this.prisma.asset.create({
         data: {
           ...this.toAssetData(input),
           createdById: user.id,
-          barcodes: { create: dedupe([...input.barcodes, input.assetCode]).map((value) => ({ value })) },
+          barcodes: { create: dedupe([...input.barcodes, assetCode as string]).map((value) => ({ value })) },
         },
         include: LIST_INCLUDE,
       });
@@ -178,7 +184,9 @@ export class AssetsService {
       locationId: before.locationId, // satisfies the upsert type; stripped right after
     } as AssetUpsertInput);
 
-    const wanted = dedupe([...input.barcodes, input.assetCode]);
+    const codes = [...input.barcodes];
+    if (input.assetCode) codes.push(input.assetCode);
+    const wanted = dedupe(codes);
     // a barcode may not be taken from another asset
     const stolen = await this.prisma.assetBarcode.findMany({
       where: { value: { in: wanted }, NOT: { assetId: id } },
@@ -287,7 +295,7 @@ export class AssetsService {
 
   private toAssetData(input: AssetUpsertInput) {
     return {
-      assetCode: input.assetCode,
+      assetCode: input.assetCode as string,
       registerAs: input.registerAs,
       parentId: input.registerAs === 'CHILD' ? (input.parentId ?? null) : null,
       assetType: input.assetType,
@@ -300,7 +308,7 @@ export class AssetsService {
       assetLife: input.assetLife ?? null,
       poNumber: input.poNumber ?? null,
       remarks: input.remarks ?? null,
-      unitPrice: new Prisma.Decimal(input.unitPrice ?? 0),
+      unitPrice: Math.max(0, Number(input.unitPrice ?? 0)),
       quantity: input.quantity,
       transactionNo: input.transactionNo ?? null,
       invoiceNumber: input.invoiceNumber ?? null,

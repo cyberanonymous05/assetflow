@@ -13,9 +13,14 @@ export const assetUpsertSchema = z.object({
   parentId: z.string().uuid().optional().nullable(),
   assetType: z.enum(ASSET_TYPES).default('TANGIBLE'),
   categoryId: z.string().uuid({ message: 'Category is required' }),
-  assetCode: z.string().min(1, 'Asset code is required').max(100),
+  assetCode: z.string().max(100).optional().or(z.literal('')),
   barcodes: z.array(z.string().min(1).max(100)).default([]),
   description: z.string().min(1, 'Description is required').max(1000),
+  serialNumber: z.string().optional().nullable(),
+  model: z.string().optional().nullable(),
+  brand: z.string().optional().nullable(),
+  bookable: z.boolean().optional().default(false),
+  condition: z.string().optional().default("GOOD"),
   assetNo: z.string().max(100).optional().nullable(),
   refCode: z.string().max(100).optional().nullable(),
   serialNo: z.string().max(100).optional().nullable(),
@@ -37,6 +42,7 @@ export const assetUpsertSchema = z.object({
   poDate: dateStr,
   metallicTagNumber: z.string().max(100).optional().nullable(),
   isOperational: z.boolean().default(true),
+  status: z.string().default('ACTIVE'),
 
   // Location Details
   locationId: z.string().uuid({ message: 'Location (room) is required' }),

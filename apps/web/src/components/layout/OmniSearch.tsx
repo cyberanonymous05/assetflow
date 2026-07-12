@@ -9,14 +9,20 @@ import { Badge, statusVariant } from '@/components/ui/badge';
 /** Global omnisearch (assets by code/description/barcode, masters, users). */
 export function OmniSearch() {
   const [q, setQ] = React.useState('');
+  const [debouncedQ, setDebouncedQ] = React.useState('');
   const [open, setOpen] = React.useState(false);
   const navigate = useNavigate();
   const ref = React.useRef<HTMLDivElement>(null);
 
-  const { data } = useQuery({
-    queryKey: ['omnisearch', q],
-    queryFn: async () => (await api.get('/search', { params: { q } })).data,
-    enabled: q.trim().length >= 2,
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const { data, isFetching } = useQuery({
+    queryKey: ['omnisearch', debouncedQ],
+    queryFn: async () => (await api.get('/search', { params: { q: debouncedQ } })).data,
+    enabled: debouncedQ.trim().length >= 2,
     staleTime: 5000,
   });
 
@@ -41,7 +47,7 @@ export function OmniSearch() {
   }, []);
 
   const hasResults =
-    data && (data.assets?.length || data.locations?.length || data.categories?.length || data.users?.length);
+    data && (data.assets?.length || data.locations?.length || data.categories?.length || data.users?.length || data.custodians?.length);
 
   return (
     <div ref={ref} className="relative w-full max-w-md">
@@ -58,8 +64,9 @@ export function OmniSearch() {
         aria-label="Global search"
       />
       {open && q.trim().length >= 2 && (
-        <div className="absolute top-11 z-50 w-full rounded-md border bg-card p-2 shadow-md">
-          {!hasResults && <div className="p-2 text-sm text-muted-foreground">No matches</div>}
+        <div className="absolute top-11 z-50 w-full rounded-md border bg-card p-2 shadow-md max-h-[80vh] overflow-y-auto">
+          {isFetching && <div className="p-2 text-sm text-muted-foreground animate-pulse">Searching...</div>}
+          {!isFetching && !hasResults && <div className="p-2 text-sm text-muted-foreground">No matches</div>}
           {data?.assets?.length > 0 && (
             <Section title="Assets">
               {data.assets.map((a: any) => (
@@ -101,6 +108,16 @@ export function OmniSearch() {
                 <ResultRow key={u.id} onClick={() => { navigate('/masters/users'); setOpen(false); }}>
                   <span className="flex-1 truncate">{u.fullName}</span>
                   <span className="text-xs text-muted-foreground">{u.userId}</span>
+                </ResultRow>
+              ))}
+            </Section>
+          )}
+          {data?.custodians?.length > 0 && (
+            <Section title="Custodians">
+              {data.custodians.map((c: any) => (
+                <ResultRow key={c.id} onClick={() => { navigate('/settings'); setOpen(false); }}>
+                  <span className="flex-1 truncate">{c.name}</span>
+                  <span className="text-xs text-muted-foreground">{c.code}</span>
                 </ResultRow>
               ))}
             </Section>

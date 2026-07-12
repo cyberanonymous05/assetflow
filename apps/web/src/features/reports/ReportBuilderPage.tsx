@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ReportResultTable } from './ReportsPage';
 import { cn } from '@/lib/utils';
 
 /** Drag-and-drop custom report builder with saved templates + scheduled email. */
@@ -238,5 +237,39 @@ function FieldChip({ field, selected, onDragStart, onClick }: { field: string; s
       <GripVertical className="h-3 w-3 text-muted-foreground" />
       {field}
     </button>
+  );
+}
+
+function ReportResultTable({ result }: { result: ReportResult }) {
+  if (!result.rows.length) return <p className="p-4 text-sm text-muted-foreground">No data returned.</p>;
+  
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <CardTitle className="text-sm font-semibold">Results ({result.total})</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-muted/50 text-muted-foreground">
+              <tr>
+                {result.columns.map((col) => (
+                  <th key={col.key} className="px-4 py-2 font-medium">{col.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y border-t">
+              {result.rows.map((row, i) => (
+                <tr key={i} className="hover:bg-muted/50">
+                  {result.columns.map((col) => (
+                    <td key={col.key} className="px-4 py-2">{row[col.key] as React.ReactNode ?? ''}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

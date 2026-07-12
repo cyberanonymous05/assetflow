@@ -423,7 +423,7 @@ async function main() {
         assetLife: r.AssetLife != null ? Number(r.AssetLife) || null : null,
         poNumber: str(r.PONo, 100),
         remarks: str(r.Remarks, 2000),
-        unitPrice: new Prisma.Decimal(Math.max(0, rawPrice)),
+        unitPrice: Math.max(0, rawPrice),
         quantity: Math.max(1, Number(r.Quantity ?? 1) || 1),
         transactionNo: str(r.TransactionNo, 100),
         invoiceNumber: str(r.InvoiceNo, 100),

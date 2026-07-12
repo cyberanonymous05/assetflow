@@ -9,6 +9,24 @@ export const movementRequestSchema = z.object({
 });
 export type MovementRequestInput = z.infer<typeof movementRequestSchema>;
 
+export const maintenanceSchema = z.object({
+  assetIds: z.array(z.string().uuid()).min(1, 'Select at least one asset'),
+  toLocationId: z.string().uuid({ message: 'Destination room is required' }),
+  toDepartmentId: z.string().uuid().optional().nullable(),
+  toCustodianId: z.string().uuid().optional().nullable(),
+  reason: z.string().min(1, 'Movement reason is required').max(500),
+});
+export type MaintenanceInput = z.infer<typeof maintenanceSchema>;
+
+export const resourceBookingSchema = z.object({
+  assetId: z.string().uuid(),
+  title: z.string().min(1, 'Title is required'),
+  startTime: z.string().datetime(),
+  endTime: z.string().datetime(),
+  userId: z.string().uuid(),
+});
+export type ResourceBookingInput = z.infer<typeof resourceBookingSchema>;
+
 export const disposalRequestSchema = z.object({
   assetIds: z.array(z.string().uuid()).min(1, 'Select at least one asset'),
   disposalReasonId: z.string().uuid({ message: 'Disposal reason is required' }),
@@ -22,6 +40,53 @@ export const approvalDecisionSchema = z.object({
   comment: z.string().max(1000).optional().nullable(),
 });
 export type ApprovalDecisionInput = z.infer<typeof approvalDecisionSchema>;
+
+// ─────────────── maintenance repair-request workflow (Screen 7) ───────────────
+
+export const maintenanceRequestCreateSchema = z.object({
+  assetId: z.string().uuid({ message: 'Select an asset' }),
+  title: z.string().min(1, 'Title is required').max(200),
+  description: z.string().min(1, 'Describe the issue').max(2000),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('MEDIUM'),
+  photoKey: z.string().max(500).optional().nullable(),
+});
+export type MaintenanceRequestCreateInput = z.infer<typeof maintenanceRequestCreateSchema>;
+
+export const maintenanceDecisionSchema = z.object({
+  decision: z.enum(['APPROVE', 'REJECT']),
+  note: z.string().max(1000).optional().nullable(),
+});
+export type MaintenanceDecisionInput = z.infer<typeof maintenanceDecisionSchema>;
+
+export const maintenanceAssignSchema = z.object({
+  technicianId: z.string().uuid({ message: 'Select a technician' }),
+});
+export type MaintenanceAssignInput = z.infer<typeof maintenanceAssignSchema>;
+
+export const maintenanceResolveSchema = z.object({
+  resolution: z.string().max(2000).optional().nullable(),
+});
+export type MaintenanceResolveInput = z.infer<typeof maintenanceResolveSchema>;
+
+// ───────────────────────── audit cycles (Screen 8) ─────────────────────────
+
+export const auditCycleCreateSchema = z.object({
+  name: z.string().min(1, 'Cycle name is required').max(200),
+  scopeType: z.enum(['DEPARTMENT', 'LOCATION', 'ALL']).default('ALL'),
+  departmentId: z.string().uuid().optional().nullable(),
+  locationId: z.string().uuid().optional().nullable(),
+  startDate: z.string().min(1, 'Start date is required'),
+  endDate: z.string().min(1, 'End date is required'),
+  auditorIds: z.array(z.string().uuid()).default([]),
+  notes: z.string().max(1000).optional().nullable(),
+});
+export type AuditCycleCreateInput = z.infer<typeof auditCycleCreateSchema>;
+
+export const auditItemMarkSchema = z.object({
+  result: z.enum(['PENDING', 'VERIFIED', 'MISSING', 'DAMAGED']),
+  notes: z.string().max(1000).optional().nullable(),
+});
+export type AuditItemMarkInput = z.infer<typeof auditItemMarkSchema>;
 
 /**
  * Multi-level approval state machine (pure, unit-tested).

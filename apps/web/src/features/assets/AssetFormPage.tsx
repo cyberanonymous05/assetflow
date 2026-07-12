@@ -168,7 +168,7 @@ export function AssetFormPage({ mode }: { mode: 'create' | 'edit' }) {
               />
             </div>
             <Field label="Asset Code *" error={err('assetCode')}>
-              <Input {...form.register('assetCode')} disabled={isEdit} />
+              <Input {...form.register('assetCode')} disabled={isEdit} placeholder="e.g. AF-0001 (auto-generated if empty)" />
             </Field>
             <Field label="Description *" error={err('description')} className="sm:col-span-2">
               <Input {...form.register('description')} />
@@ -221,8 +221,50 @@ export function AssetFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 )}
               />
             </Field>
-            <Field label="Asset Life (years)" error={err('assetLife')}>
-              <Input type="number" min={0} {...form.register('assetLife')} />
+            <Field label="Status">
+              <Controller
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <Select value={field.value || 'ACTIVE'} onValueChange={field.onChange}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ACTIVE">Active</SelectItem>
+                      <SelectItem value="PENDING">Pending</SelectItem>
+                      <SelectItem value="INACTIVE">Inactive</SelectItem>
+                      <SelectItem value="IN_MOVEMENT">In Movement</SelectItem>
+                      <SelectItem value="IN_DISPOSAL">In Disposal</SelectItem>
+                      <SelectItem value="DISPOSED">Disposed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+            <Field label="Asset Life (months)" error={err('assetLife')}>
+              <Input type="number" {...form.register('assetLife')} />
+            </Field>
+            
+            <Field label="Condition" error={err('condition')}>
+              <Select value={form.watch('condition')} onValueChange={v => form.setValue('condition', v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select condition" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NEW">New</SelectItem>
+                  <SelectItem value="GOOD">Good</SelectItem>
+                  <SelectItem value="FAIR">Fair</SelectItem>
+                  <SelectItem value="POOR">Poor</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Bookable" error={err('bookable')} className="flex items-center gap-2 mt-8">
+              <input 
+                type="checkbox" 
+                className="w-4 h-4 rounded border-border/50 text-primary focus:ring-primary cursor-pointer"
+                {...form.register('bookable')}
+              />
+              <span className="text-sm font-medium">Allow resource booking</span>
             </Field>
             <Field label="PO Number"><Input {...form.register('poNumber')} /></Field>
             <Field label="Unit Price" error={err('unitPrice')}>
@@ -245,8 +287,8 @@ export function AssetFormPage({ mode }: { mode: 'create' | 'edit' }) {
         <Card>
           <CardHeader>
             <CardTitle>
-              Location Details
-              {isEdit && <span className="ml-2 text-sm font-normal text-muted-foreground">(read-only — use Asset Movement to relocate)</span>}
+              Location & Department
+              {isEdit && <span className="ml-2 text-sm font-normal text-amber-500">(Must use Asset Movement workflow to relocate or change department)</span>}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

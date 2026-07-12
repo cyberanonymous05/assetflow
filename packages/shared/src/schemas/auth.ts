@@ -8,6 +8,14 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const signupSchema = z.object({
+  userId: z.string().min(1, 'Username is required'),
+  email: z.string().email('Invalid email address'),
+  fullName: z.string().min(1, 'Full name is required'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+});
+export type SignupInput = z.infer<typeof signupSchema>;
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current password is required'),

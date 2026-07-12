@@ -22,10 +22,12 @@ import { ImportsModule } from './imports/imports.module';
 import { ReportsModule } from './reports/reports.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { AuditCyclesModule } from './audit-cycles/audit-cycles.module';
 import { ScansModule } from './scans/scans.module';
 import { SearchModule } from './search/search.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { SettingsModule } from './settings/settings.module';
+import { BookingsModule } from './bookings/bookings.module';
 import { AssetsResolver } from './graphql/assets.resolver';
 import { HealthController } from './health.controller';
 
@@ -70,10 +72,12 @@ import { HealthController } from './health.controller';
     ReportsModule,
     DashboardModule,
     MaintenanceModule,
+    AuditCyclesModule,
     ScansModule,
     SearchModule,
     AnalyticsModule,
     SettingsModule,
+    BookingsModule,
   ],
   controllers: [HealthController],
   providers: [AssetsResolver, { provide: APP_GUARD, useClass: ThrottlerGuard }],

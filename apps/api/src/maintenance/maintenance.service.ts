@@ -1,12 +1,29 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
-import { ListQuery, MaintenanceScheduleInput } from '@smart-assets/shared';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ListQuery,
+  MaintenanceAssignInput,
+  MaintenanceDecisionInput,
+  MaintenanceRequestCreateInput,
+  MaintenanceResolveInput,
+} from '@smart-assets/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuthUser } from '../common/decorators';
 import { buildListArgs } from '../common/list-query';
 
+const REQ_INCLUDE = {
+  asset: { select: { id: true, assetCode: true, description: true, status: true } },
+  raisedBy: { select: { id: true, fullName: true } },
+  approvedBy: { select: { id: true, fullName: true } },
+  technician: { select: { id: true, fullName: true } },
+};
+
+/**
+ * Maintenance repair workflow (Screen 7).
+ * PENDING → APPROVED / REJECTED → ASSIGNED → IN_PROGRESS → RESOLVED.
+ * The asset flips to UNDER_MAINTENANCE on approval and back to ACTIVE on resolve.
+ */
 @Injectable()
 export class MaintenanceService {
   private readonly logger = new Logger(MaintenanceService.name);
@@ -19,111 +36,202 @@ export class MaintenanceService {
 
   async list(q: ListQuery) {
     const args = buildListArgs(q, {
-      searchable: ['title'],
-      sortable: ['dueDate', 'status', 'title', 'createdAt'],
-      filterable: ['status', 'dueDate'],
-      defaultSort: 'dueDate',
+      searchable: ['title', 'description'],
+      sortable: ['createdAt', 'status', 'priority', 'title'],
+      filterable: ['status', 'priority', 'assetId'],
+      defaultSort: 'createdAt',
     });
+    if (!q.sortBy) args.orderBy = [{ createdAt: 'desc' }];
     const [rows, total] = await this.prisma.$transaction([
-      this.prisma.maintenanceSchedule.findMany({
-        ...args,
-        include: { asset: { select: { id: true, assetCode: true, description: true } } },
-      }),
-      this.prisma.maintenanceSchedule.count({ where: args.where }),
+      this.prisma.maintenanceRequest.findMany({ ...args, include: REQ_INCLUDE }),
+      this.prisma.maintenanceRequest.count({ where: args.where }),
     ]);
     return { rows, total, page: q.page, pageSize: q.pageSize };
   }
 
-  async create(input: MaintenanceScheduleInput, user: AuthUser) {
-    const row = await this.prisma.maintenanceSchedule.create({
-      data: {
-        assetId: input.assetId,
-        title: input.title,
-        dueDate: new Date(input.dueDate),
-        intervalDays: input.intervalDays,
-        notes: input.notes ?? null,
-      },
+  /** Board columns keyed by workflow stage. */
+  async kanban() {
+    const all = await this.prisma.maintenanceRequest.findMany({
+      include: REQ_INCLUDE,
+      orderBy: { createdAt: 'desc' },
     });
-    this.audit.log({ entityType: 'MaintenanceSchedule', entityId: row.id, action: 'CREATE', after: row, user });
+    const grouped = {
+      PENDING: [] as any[],
+      APPROVED: [] as any[],
+      IN_PROGRESS: [] as any[],
+      RESOLVED: [] as any[],
+      REJECTED: [] as any[],
+    };
+    for (const r of all) {
+      if (r.status === 'PENDING') grouped.PENDING.push(r);
+      else if (r.status === 'APPROVED' || r.status === 'ASSIGNED') grouped.APPROVED.push(r);
+      else if (r.status === 'IN_PROGRESS') grouped.IN_PROGRESS.push(r);
+      else if (r.status === 'RESOLVED') grouped.RESOLVED.push(r);
+      else if (r.status === 'REJECTED') grouped.REJECTED.push(r);
+    }
+    return grouped;
+  }
+
+  async get(id: string) {
+    const row = await this.prisma.maintenanceRequest.findUnique({
+      where: { id },
+      include: REQ_INCLUDE,
+    });
+    if (!row) throw new NotFoundException('Maintenance request not found');
     return row;
   }
 
-  async complete(id: string, user: AuthUser) {
-    const row = await this.prisma.maintenanceSchedule.findUnique({ where: { id } });
-    if (!row) throw new NotFoundException('Schedule not found');
-    await this.prisma.maintenanceSchedule.update({
-      where: { id },
-      data: { status: 'DONE', lastDoneAt: new Date() },
+  /** Any user raises a repair request; asset is unchanged until approval. */
+  async create(input: MaintenanceRequestCreateInput, user: AuthUser) {
+    const asset = await this.prisma.asset.findUnique({ where: { id: input.assetId } });
+    if (!asset) throw new BadRequestException('Asset not found');
+
+    const row = await this.prisma.maintenanceRequest.create({
+      data: {
+        assetId: input.assetId,
+        title: input.title,
+        description: input.description,
+        priority: input.priority,
+        photoKey: input.photoKey ?? null,
+        raisedById: user.id,
+        status: 'PENDING',
+      },
+      include: REQ_INCLUDE,
     });
-    // recurring: spawn the next occurrence
-    if (row.intervalDays > 0) {
-      const next = new Date(row.dueDate);
-      next.setDate(next.getDate() + row.intervalDays);
-      await this.prisma.maintenanceSchedule.create({
+
+    this.audit.log({
+      entityType: 'MaintenanceRequest',
+      entityId: row.id,
+      action: 'CREATE',
+      after: { assetCode: asset.assetCode, title: row.title, priority: row.priority },
+      user,
+    });
+    // notify asset managers / approvers
+    await this.notifications
+      .notifyApprovers(1, 'MAINTENANCE_REQUESTED', `Maintenance requested: ${asset.assetCode}`, row.title, '/maintenance')
+      .catch(() => undefined);
+    return row;
+  }
+
+  /** Asset Manager decision. APPROVE → asset UNDER_MAINTENANCE. REJECT → closed. */
+  async decide(id: string, input: MaintenanceDecisionInput, user: AuthUser) {
+    const req = await this.get(id);
+    if (req.status !== 'PENDING')
+      throw new BadRequestException(`Request is ${req.status}; only PENDING requests can be decided`);
+
+    if (input.decision === 'REJECT') {
+      const row = await this.prisma.maintenanceRequest.update({
+        where: { id },
         data: {
-          assetId: row.assetId,
-          title: row.title,
-          dueDate: next,
-          intervalDays: row.intervalDays,
-          notes: row.notes,
+          status: 'REJECTED',
+          approvedById: user.id,
+          approvalNote: input.note ?? null,
+          decidedAt: new Date(),
         },
+        include: REQ_INCLUDE,
       });
+      this.audit.log({ entityType: 'MaintenanceRequest', entityId: id, action: 'REJECT', after: { note: input.note }, user });
+      await this.notifications
+        .notify(req.raisedBy.id, 'MAINTENANCE_REJECTED', `Maintenance rejected: ${req.asset.assetCode}`, input.note ?? undefined, '/maintenance')
+        .catch(() => undefined);
+      return row;
     }
-    this.audit.log({ entityType: 'MaintenanceSchedule', entityId: id, action: 'UPDATE', after: { completed: true }, user });
-    return { ok: true };
-  }
 
-  async cancel(id: string, user: AuthUser) {
-    await this.prisma.maintenanceSchedule.update({ where: { id }, data: { status: 'CANCELLED' } });
-    this.audit.log({ entityType: 'MaintenanceSchedule', entityId: id, action: 'UPDATE', after: { cancelled: true }, user });
-    return { ok: true };
-  }
-
-  /** Nightly: flag due/overdue maintenance and expiring warranties; notify admins. */
-  @Cron(CronExpression.EVERY_DAY_AT_7AM)
-  async dailyAlerts() {
-    try {
-      const now = new Date();
-      await this.prisma.maintenanceSchedule.updateMany({
-        where: { status: 'SCHEDULED', dueDate: { lte: now } },
-        data: { status: 'OVERDUE' },
+    // APPROVE: flip asset to UNDER_MAINTENANCE, guarded so a disposed/checked-out
+    // asset can't silently change state.
+    const row = await this.prisma.$transaction(async (tx) => {
+      const flipped = await tx.asset.updateMany({
+        where: { id: req.assetId, status: { in: ['ACTIVE', 'CHECKED_OUT'] } },
+        data: { status: 'UNDER_MAINTENANCE' },
       });
-      const soon = new Date(now);
-      soon.setDate(soon.getDate() + 7);
-      await this.prisma.maintenanceSchedule.updateMany({
-        where: { status: 'SCHEDULED', dueDate: { lte: soon } },
-        data: { status: 'DUE' },
-      });
-
-      const due = await this.prisma.maintenanceSchedule.count({
-        where: { status: { in: ['DUE', 'OVERDUE'] } },
-      });
-      const expiring = await this.prisma.asset.count({
-        where: {
-          status: { not: 'DISPOSED' },
-          warrantyEndDate: { gte: now, lte: addDays(now, 30) },
+      if (flipped.count === 0)
+        throw new BadRequestException(`Asset ${req.asset.assetCode} is ${req.asset.status} and cannot enter maintenance`);
+      return tx.maintenanceRequest.update({
+        where: { id },
+        data: {
+          status: 'APPROVED',
+          approvedById: user.id,
+          approvalNote: input.note ?? null,
+          decidedAt: new Date(),
         },
+        include: REQ_INCLUDE,
       });
-      if (due || expiring) {
-        const admins = await this.prisma.user.findMany({
-          where: { userType: 'ADMIN', isActive: true },
-          select: { id: true },
-        });
-        for (const a of admins) {
-          if (due)
-            await this.notifications.notify(a.id, 'MAINTENANCE_DUE', `${due} maintenance task(s) due or overdue`, undefined, '/maintenance');
-          if (expiring)
-            await this.notifications.notify(a.id, 'WARRANTY_EXPIRY', `${expiring} asset warranties expire within 30 days`, undefined, '/reports');
-        }
-      }
-    } catch (e: any) {
-      this.logger.warn(`daily alerts failed: ${e.message}`);
-    }
-  }
-}
+    });
 
-function addDays(d: Date, days: number) {
-  const x = new Date(d);
-  x.setDate(x.getDate() + days);
-  return x;
+    this.audit.log({ entityType: 'MaintenanceRequest', entityId: id, action: 'APPROVE', after: { assetStatus: 'UNDER_MAINTENANCE' }, user });
+    this.audit.log({ entityType: 'Asset', entityId: req.assetId, action: 'UPDATE', after: { status: 'UNDER_MAINTENANCE', reason: 'maintenance approved' }, user });
+    await this.notifications
+      .notify(req.raisedBy.id, 'MAINTENANCE_APPROVED', `Maintenance approved: ${req.asset.assetCode}`, req.title, '/maintenance')
+      .catch(() => undefined);
+    return row;
+  }
+
+  /** Assign a technician; APPROVED → ASSIGNED. */
+  async assign(id: string, input: MaintenanceAssignInput, user: AuthUser) {
+    const req = await this.get(id);
+    if (req.status !== 'APPROVED' && req.status !== 'ASSIGNED')
+      throw new BadRequestException('Only approved requests can be assigned');
+    const tech = await this.prisma.user.findUnique({ where: { id: input.technicianId } });
+    if (!tech) throw new BadRequestException('Technician not found');
+
+    const row = await this.prisma.maintenanceRequest.update({
+      where: { id },
+      data: { technicianId: input.technicianId, status: 'ASSIGNED' },
+      include: REQ_INCLUDE,
+    });
+    this.audit.log({ entityType: 'MaintenanceRequest', entityId: id, action: 'UPDATE', after: { technician: tech.fullName }, user });
+    await this.notifications
+      .notify(input.technicianId, 'MAINTENANCE_ASSIGNED', `Assigned to you: ${req.asset.assetCode}`, req.title, '/maintenance')
+      .catch(() => undefined);
+    return row;
+  }
+
+  /** Technician starts work; ASSIGNED/APPROVED → IN_PROGRESS. */
+  async start(id: string, user: AuthUser) {
+    const req = await this.get(id);
+    if (!['APPROVED', 'ASSIGNED'].includes(req.status))
+      throw new BadRequestException('Request must be approved/assigned before work starts');
+    const row = await this.prisma.maintenanceRequest.update({
+      where: { id },
+      data: { status: 'IN_PROGRESS', startedAt: new Date() },
+      include: REQ_INCLUDE,
+    });
+    this.audit.log({ entityType: 'MaintenanceRequest', entityId: id, action: 'UPDATE', after: { status: 'IN_PROGRESS' }, user });
+    return row;
+  }
+
+  /** Resolve; asset reverts to ACTIVE. */
+  async resolve(id: string, input: MaintenanceResolveInput, user: AuthUser) {
+    const req = await this.get(id);
+    if (['RESOLVED', 'REJECTED', 'PENDING'].includes(req.status))
+      throw new BadRequestException(`Cannot resolve a ${req.status} request`);
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      await tx.asset.updateMany({
+        where: { id: req.assetId, status: 'UNDER_MAINTENANCE' },
+        data: { status: 'ACTIVE' },
+      });
+      return tx.maintenanceRequest.update({
+        where: { id },
+        data: { status: 'RESOLVED', resolvedAt: new Date(), resolution: input.resolution ?? null },
+        include: REQ_INCLUDE,
+      });
+    });
+
+    this.audit.log({ entityType: 'MaintenanceRequest', entityId: id, action: 'UPDATE', after: { status: 'RESOLVED' }, user });
+    this.audit.log({ entityType: 'Asset', entityId: req.assetId, action: 'UPDATE', after: { status: 'ACTIVE', reason: 'maintenance resolved' }, user });
+    await this.notifications
+      .notify(req.raisedBy.id, 'MAINTENANCE_RESOLVED', `Maintenance resolved: ${req.asset.assetCode}`, input.resolution ?? undefined, '/maintenance')
+      .catch(() => undefined);
+    return row;
+  }
+
+  /** Per-asset maintenance history (Screen 4). */
+  historyFor(assetId: string) {
+    return this.prisma.maintenanceRequest.findMany({
+      where: { assetId },
+      include: REQ_INCLUDE,
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 }

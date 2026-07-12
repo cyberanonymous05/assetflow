@@ -10,163 +10,168 @@
 //  - String-literal enums enforced with CHECK constraints (see migration 0002).
 
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["multiSchema"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlserver"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
-  schemas  = ["auth", "master", "asset", "workflow", "audit"]
 }
 
 // ───────────────────────────── auth ─────────────────────────────
 
 model UserGroup {
-  id          String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  name        String                @unique @db.NVarChar(100)
-  description String?               @db.NVarChar(500)
-  isActive    Boolean               @default(true)
-  version     Int                   @default(0)
-  rowVersion  Unsupported("rowversion")?
-  createdAt   DateTime              @default(now()) @db.DateTime2
-  updatedAt   DateTime              @updatedAt @db.DateTime2
+  id          String  @id @default(uuid())
+  name        String  @unique
+  description String?
+  isActive    Boolean @default(true)
+  version     Int     @default(0)
+
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
   users       User[]
   permissions UserGroupPermission[]
-
-  @@schema("auth")
 }
 
 model UserGroupPermission {
-  id           String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  userGroupId  String    @db.UniqueIdentifier
-  resourceType String    @db.NVarChar(20) // MENU | CATEGORY | LOCATION | REPORT
-  resourceKey  String    @db.NVarChar(100)
+  id           String    @id @default(uuid())
+  userGroupId  String
+  resourceType String // MENU | CATEGORY | LOCATION | REPORT
+  resourceKey  String
   canView      Boolean   @default(false)
   canEdit      Boolean   @default(false)
   canApprove   Boolean   @default(false)
   userGroup    UserGroup @relation(fields: [userGroupId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([userGroupId, resourceType, resourceKey])
-  @@schema("auth")
 }
 
 model User {
-  id               String         @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  userId           String         @unique @db.NVarChar(50) // login name
-  passwordHash     String         @db.NVarChar(500)
-  fullName         String         @db.NVarChar(200)
-  email            String         @unique @db.NVarChar(320)
-  designation      String?        @db.NVarChar(100)
-  userType         String         @default("USER") @db.NVarChar(20)
-  approveLevel     Int            @default(0)
-  photoKey         String?        @db.NVarChar(500)
-  twoFactorSecret  String?        @db.NVarChar(200)
-  twoFactorEnabled Boolean        @default(false)
-  canModify        Boolean        @default(true)
-  canDelete        Boolean        @default(false)
-  isActive         Boolean        @default(true)
-  notifyInApp      Boolean        @default(true)
-  notifyEmail      Boolean        @default(true)
-  version          Int            @default(0)
-  rowVersion       Unsupported("rowversion")?
-  createdAt        DateTime       @default(now()) @db.DateTime2
-  updatedAt        DateTime       @updatedAt @db.DateTime2
+  id               String  @id @default(uuid())
+  userId           String  @unique // login name
+  passwordHash     String
+  fullName         String
+  email            String  @unique
+  designation      String?
+  userType         String  @default("USER")
+  approveLevel     Int     @default(0)
+  photoKey         String?
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean @default(false)
+  canModify        Boolean @default(true)
+  canDelete        Boolean @default(false)
+  isActive         Boolean @default(true)
+  notifyInApp      Boolean @default(true)
+  notifyEmail      Boolean @default(true)
+  version          Int     @default(0)
 
-  userGroupId  String      @db.UniqueIdentifier
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userGroupId  String
   userGroup    UserGroup   @relation(fields: [userGroupId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  departmentId String?     @db.UniqueIdentifier
+  departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  custodianId  String?     @db.UniqueIdentifier
+  custodianId  String?
   custodian    Custodian?  @relation(fields: [custodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  refreshTokens    RefreshToken[]
-  notifications    Notification[]
-  approvalSteps    ApprovalStep[]
-  madeRequests     ApprovalRequest[] @relation("maker")
-  reportTemplates  ReportTemplate[]
-  scanRecords      ScanRecord[]
-  issuedLoans      AssetLoan[]       @relation("loanIssuer")
-  returnedLoans    AssetLoan[]       @relation("loanReturner")
+  refreshTokens   RefreshToken[]
+  notifications   Notification[]
+  approvalSteps   ApprovalStep[]
+  madeRequests    ApprovalRequest[] @relation("maker")
+  reportTemplates ReportTemplate[]
+  scanRecords     ScanRecord[]
+  issuedLoans     AssetLoan[]       @relation("loanIssuer")
+  returnedLoans   AssetLoan[]       @relation("loanReturner")
 
-  @@schema("auth")
+  resourceBookings ResourceBooking[]
+
+  raisedMaintenance   MaintenanceRequest[] @relation("maintRaiser")
+  approvedMaintenance MaintenanceRequest[] @relation("maintApprover")
+  assignedMaintenance MaintenanceRequest[] @relation("maintTechnician")
+  createdAuditCycles  AuditCycle[]         @relation("auditCreator")
+  auditAssignments    AuditCycleAuditor[]
+  auditItemReviews    AuditCycleItem[]     @relation("auditItemReviewer")
 }
 
 model RefreshToken {
-  id        String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  userId    String    @db.UniqueIdentifier
-  tokenHash String    @db.NVarChar(500)
-  expiresAt DateTime  @db.DateTime2
-  revokedAt DateTime? @db.DateTime2
-  createdAt DateTime  @default(now()) @db.DateTime2
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  bookings ResourceBooking[]
+
   @@index([userId])
-  @@schema("auth")
 }
 
 // ──────────────────────────── master ────────────────────────────
 
 model Category {
-  id        String     @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code      String     @db.NVarChar(50)
-  name      String     @db.NVarChar(200)
+  id        String     @id @default(uuid())
+  code      String
+  name      String
   level     Int // 0..3 (Category, L1, L2, L3)
-  parentId  String?    @db.UniqueIdentifier
+  parentId  String?
   parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children  Category[] @relation("CategoryTree")
-  path      String     @db.NVarChar(900) // '/rootId/.../selfId' materialized path
+  path      String // '/rootId/.../selfId' materialized path
   assetLife Int?
   isActive  Boolean    @default(true)
   version   Int        @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdAt DateTime   @default(now()) @db.DateTime2
-  updatedAt DateTime   @updatedAt @db.DateTime2
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   assets    Asset[]
 
   @@unique([parentId, code])
   @@index([path])
   @@index([level])
-  @@schema("master")
 }
 
 model Location {
-  id        String     @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code      String     @db.NVarChar(50)
-  name      String     @db.NVarChar(200)
-  level     Int // 0..4 (Company, Site, Building, Floor, Room)
-  parentId  String?    @db.UniqueIdentifier
-  parent    Location?  @relation("LocationTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  children  Location[] @relation("LocationTree")
-  path      String     @db.NVarChar(900)
-  geoLat    Float?
-  geoLng    Float?
-  isActive  Boolean    @default(true)
-  version   Int        @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdAt DateTime   @default(now()) @db.DateTime2
-  updatedAt DateTime   @updatedAt @db.DateTime2
+  id       String     @id @default(uuid())
+  code     String
+  name     String
+  level    Int // 0..4 (Company, Site, Building, Floor, Room)
+  parentId String?
+  parent   Location?  @relation("LocationTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children Location[] @relation("LocationTree")
+  path     String
+  geoLat   Float?
+  geoLng   Float?
+  isActive Boolean    @default(true)
+  version  Int        @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   assets        Asset[]
   movementsFrom MovementRequest[] @relation("fromLocation")
   movementsTo   MovementRequest[] @relation("toLocation")
   scanRecords   ScanRecord[]
+  auditCycles   AuditCycle[]
 
   @@unique([parentId, code])
   @@index([path])
   @@index([level])
-  @@schema("master")
 }
 
 model Department {
-  id         String      @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code       String      @unique @db.NVarChar(50) // Department No
-  name       String      @db.NVarChar(200)
-  isActive   Boolean     @default(true)
-  version    Int         @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdAt  DateTime    @default(now()) @db.DateTime2
-  updatedAt  DateTime    @updatedAt @db.DateTime2
+  id       String       @id @default(uuid())
+  code     String       @unique // Department No
+  name     String
+  parentId String?
+  parent   Department?  @relation("DepartmentTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children Department[] @relation("DepartmentTree")
+  isActive Boolean      @default(true)
+  version  Int          @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   users         User[]
   custodians    Custodian[]
@@ -174,178 +179,166 @@ model Department {
   movementsFrom MovementRequest[] @relation("fromDepartment")
   movementsTo   MovementRequest[] @relation("toDepartment")
 
-  @@schema("master")
+  resourceBookings ResourceBooking[]
+  auditCycles      AuditCycle[]
 }
 
 model Custodian {
-  id           String      @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code         String      @unique @db.NVarChar(50)
-  name         String      @db.NVarChar(200)
-  email        String?     @db.NVarChar(320)
-  photoKey     String?     @db.NVarChar(500)
-  departmentId String?     @db.UniqueIdentifier
+  id           String      @id @default(uuid())
+  code         String      @unique
+  name         String
+  email        String?
+  photoKey     String?
+  departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   isActive     Boolean     @default(true)
+  isManager    Boolean     @default(false)
   version      Int         @default(0)
-  rowVersion   Unsupported("rowversion")?
-  createdAt    DateTime    @default(now()) @db.DateTime2
-  updatedAt    DateTime    @updatedAt @db.DateTime2
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   users         User[]
   assets        Asset[]
   movementsFrom MovementRequest[] @relation("fromCustodian")
   movementsTo   MovementRequest[] @relation("toCustodian")
   loans         AssetLoan[]
-
-  @@schema("master")
 }
 
 model Supplier {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code       String   @unique @db.NVarChar(50)
-  name       String   @db.NVarChar(200)
-  isActive   Boolean  @default(true)
-  version    Int      @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdAt  DateTime @default(now()) @db.DateTime2
-  updatedAt  DateTime @updatedAt @db.DateTime2
-  assets     Asset[]
+  id       String  @id @default(uuid())
+  code     String  @unique
+  name     String
+  isActive Boolean @default(true)
+  version  Int     @default(0)
 
-  @@schema("master")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assets    Asset[]
 }
 
 model Manufacturer {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code       String   @unique @db.NVarChar(50)
-  name       String   @db.NVarChar(200)
-  isActive   Boolean  @default(true)
-  version    Int      @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdAt  DateTime @default(now()) @db.DateTime2
-  updatedAt  DateTime @updatedAt @db.DateTime2
-  assets     Asset[]
+  id       String  @id @default(uuid())
+  code     String  @unique
+  name     String
+  isActive Boolean @default(true)
+  version  Int     @default(0)
 
-  @@schema("master")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assets    Asset[]
 }
 
 model DisposalReason {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code       String   @unique @db.NVarChar(50)
-  name       String   @db.NVarChar(200)
-  isActive   Boolean  @default(true)
-  version    Int      @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdAt  DateTime @default(now()) @db.DateTime2
-  updatedAt  DateTime @updatedAt @db.DateTime2
-  disposals  DisposalRequest[]
+  id       String  @id @default(uuid())
+  code     String  @unique
+  name     String
+  isActive Boolean @default(true)
+  version  Int     @default(0)
 
-  @@schema("master")
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  disposals DisposalRequest[]
 }
 
 model InventoryBatch {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  code       String   @unique @db.NVarChar(50) // Inventory ID
-  name       String   @db.NVarChar(200)
-  isActive   Boolean  @default(true)
-  version    Int      @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdAt  DateTime @default(now()) @db.DateTime2
-  updatedAt  DateTime @updatedAt @db.DateTime2
-  scans      ScanRecord[]
+  id       String  @id @default(uuid())
+  code     String  @unique // Inventory ID
+  name     String
+  isActive Boolean @default(true)
+  version  Int     @default(0)
 
-  @@schema("master")
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  scans     ScanRecord[]
 }
 
 model CustomFieldDef {
-  id        String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  key       String   @unique @db.NVarChar(50)
-  label     String   @db.NVarChar(100)
-  fieldType String   @db.NVarChar(20) // TEXT | NUMBER | DATE | SELECT | BOOLEAN
-  options   String?  @db.NVarChar(2000) // JSON array for SELECT
+  id        String   @id @default(uuid())
+  key       String   @unique
+  label     String
+  fieldType String // TEXT | NUMBER | DATE | SELECT | BOOLEAN
+  options   String? // JSON array for SELECT
   isActive  Boolean  @default(true)
-  createdAt DateTime @default(now()) @db.DateTime2
-
-  @@schema("master")
+  createdAt DateTime @default(now())
 }
 
 model OrgSetting {
-  id        String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  key       String   @unique @db.NVarChar(100)
-  value     String   @db.NVarChar(Max) // JSON
-  updatedAt DateTime @updatedAt @db.DateTime2
-
-  @@schema("master")
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String // JSON
+  updatedAt DateTime @updatedAt
 }
 
 model LabelTemplateDef {
-  id        String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  name      String   @unique @db.NVarChar(100)
-  config    String   @db.NVarChar(Max) // JSON LabelTemplate
-  createdAt DateTime @default(now()) @db.DateTime2
-
-  @@schema("master")
+  id        String   @id @default(uuid())
+  name      String   @unique
+  config    String // JSON LabelTemplate
+  createdAt DateTime @default(now())
 }
 
 // ───────────────────────────── asset ─────────────────────────────
 
 model Asset {
-  id          String  @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  assetCode   String  @unique @db.NVarChar(100)
-  registerAs  String  @default("PARENT") @db.NVarChar(10)
-  parentId    String? @db.UniqueIdentifier
-  parent      Asset?  @relation("AssetTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  children    Asset[] @relation("AssetTree")
-  assetType   String  @default("TANGIBLE") @db.NVarChar(20)
-  description String  @db.NVarChar(1000)
-  assetNo     String? @db.NVarChar(100)
-  refCode     String? @db.NVarChar(100)
-  serialNo    String? @db.NVarChar(100)
-  assetLife   Int?
-  poNumber    String? @db.NVarChar(100)
-  remarks     String? @db.NVarChar(2000)
-  unitPrice   Decimal @default(0) @db.Decimal(18, 4)
-  quantity    Int     @default(1)
-  transactionNo String? @db.NVarChar(100)
-  invoiceNumber String? @db.NVarChar(100)
-  status      String  @default("ACTIVE") @db.NVarChar(20)
+  id            String  @id @default(uuid())
+  assetCode     String  @unique
+  registerAs    String  @default("PARENT")
+  parentId      String?
+  parent        Asset?  @relation("AssetTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children      Asset[] @relation("AssetTree")
+  assetType     String  @default("TANGIBLE")
+  description   String
+  assetNo       String?
+  refCode       String?
+  serialNo      String?
+  assetLife     Int?
+  poNumber      String?
+  remarks       String?
+  unitPrice     Float   @default(0)
+  quantity      Int     @default(1)
+  transactionNo String?
+  invoiceNumber String?
+  status        String  @default("ACTIVE")
+  bookable      Boolean @default(false)
+  condition     String  @default("GOOD")
 
-  deliveryDate       DateTime? @db.DateTime2
-  invoiceDate        DateTime? @db.DateTime2
-  expiryDate         DateTime? @db.DateTime2
-  serviceStartDate   DateTime? @db.DateTime2
-  serviceEndDate     DateTime? @db.DateTime2
-  warrantyStartDate  DateTime? @db.DateTime2
-  warrantyEndDate    DateTime? @db.DateTime2
-  warrantyType       String?   @db.NVarChar(50)
-  capitalisationDate DateTime? @db.DateTime2
-  poDate             DateTime? @db.DateTime2
-  metallicTagNumber  String?   @db.NVarChar(100)
+  deliveryDate       DateTime?
+  invoiceDate        DateTime?
+  expiryDate         DateTime?
+  serviceStartDate   DateTime?
+  serviceEndDate     DateTime?
+  warrantyStartDate  DateTime?
+  warrantyEndDate    DateTime?
+  warrantyType       String?
+  capitalisationDate DateTime?
+  poDate             DateTime?
+  metallicTagNumber  String?
   isOperational      Boolean   @default(true)
 
-  createdThrough String  @default("MANUAL") @db.NVarChar(50)
-  jdeState       String? @db.NVarChar(50)
-  dnNo           String? @db.NVarChar(100)
-  requestNo      String? @db.NVarChar(100)
-  customFields   String  @default("{}") @db.NVarChar(Max) // JSON
+  createdThrough String  @default("MANUAL")
+  jdeState       String?
+  dnNo           String?
+  requestNo      String?
+  customFields   String  @default("{}") // JSON
 
-  categoryId     String        @db.UniqueIdentifier
+  categoryId     String
   category       Category      @relation(fields: [categoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  locationId     String        @db.UniqueIdentifier
+  locationId     String
   location       Location      @relation(fields: [locationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  departmentId   String?       @db.UniqueIdentifier
+  departmentId   String?
   department     Department?   @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  custodianId    String?       @db.UniqueIdentifier
+  custodianId    String?
   custodian      Custodian?    @relation(fields: [custodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  supplierId     String?       @db.UniqueIdentifier
+  supplierId     String?
   supplier       Supplier?     @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  manufacturerId String?       @db.UniqueIdentifier
+  manufacturerId String?
   manufacturer   Manufacturer? @relation(fields: [manufacturerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  version    Int      @default(0)
-  rowVersion Unsupported("rowversion")?
-  createdById String? @db.UniqueIdentifier
-  createdAt  DateTime @default(now()) @db.DateTime2
-  updatedAt  DateTime @updatedAt @db.DateTime2
+  version Int @default(0)
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   barcodes      AssetBarcode[]
   images        AssetImage[]
@@ -356,255 +349,358 @@ model Asset {
   scanRecords   ScanRecord[]
   loans         AssetLoan[]
 
+  bookings            ResourceBooking[]
+  maintenanceRequests MaintenanceRequest[]
+  auditItems          AuditCycleItem[]
+
   @@index([categoryId])
   @@index([locationId])
   @@index([departmentId])
   @@index([status])
   @@index([capitalisationDate])
-  @@schema("asset")
 }
 
 model AssetBarcode {
-  id      String @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  assetId String @db.UniqueIdentifier
-  value   String @unique @db.NVarChar(100)
+  id      String @id @default(uuid())
+  assetId String
+  value   String @unique
   asset   Asset  @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([assetId])
-  @@schema("asset")
 }
 
 model AssetImage {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  assetId    String   @db.UniqueIdentifier
-  storageKey String   @db.NVarChar(500)
-  fileName   String   @db.NVarChar(300)
+  id         String   @id @default(uuid())
+  assetId    String
+  storageKey String
+  fileName   String
   isPrimary  Boolean  @default(false)
-  uploadedBy String?  @db.NVarChar(50)
-  createdAt  DateTime @default(now()) @db.DateTime2
+  uploadedBy String?
+  createdAt  DateTime @default(now())
   asset      Asset    @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([assetId])
-  @@schema("asset")
 }
 
 model AssetDocument {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  assetId    String   @db.UniqueIdentifier
-  storageKey String   @db.NVarChar(500)
-  fileName   String   @db.NVarChar(300)
-  mimeType   String?  @db.NVarChar(150)
-  uploadedBy String?  @db.NVarChar(50)
-  createdAt  DateTime @default(now()) @db.DateTime2
+  id         String   @id @default(uuid())
+  assetId    String
+  storageKey String
+  fileName   String
+  mimeType   String?
+  uploadedBy String?
+  createdAt  DateTime @default(now())
   asset      Asset    @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([assetId])
-  @@schema("asset")
 }
 
 model MaintenanceSchedule {
-  id           String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  assetId      String    @db.UniqueIdentifier
-  title        String    @db.NVarChar(200)
-  dueDate      DateTime  @db.DateTime2
+  id           String    @id @default(uuid())
+  assetId      String
+  title        String
+  dueDate      DateTime
   intervalDays Int       @default(0)
-  status       String    @default("SCHEDULED") @db.NVarChar(20)
-  notes        String?   @db.NVarChar(1000)
-  lastDoneAt   DateTime? @db.DateTime2
+  status       String    @default("SCHEDULED")
+  notes        String?
+  lastDoneAt   DateTime?
   version      Int       @default(0)
-  createdAt    DateTime  @default(now()) @db.DateTime2
-  updatedAt    DateTime  @updatedAt @db.DateTime2
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
   asset        Asset     @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([dueDate])
   @@index([assetId])
-  @@schema("asset")
 }
 
 // ─────────────────────────── workflow ───────────────────────────
 
 model ApprovalRequest {
-  id            String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  type          String   @db.NVarChar(20) // MOVEMENT | DISPOSAL
-  status        String   @default("PENDING") @db.NVarChar(20)
-  requiredLevel Int      @default(1)
-  currentLevel  Int      @default(1)
-  makerId       String   @db.UniqueIdentifier
-  maker         User     @relation("maker", fields: [makerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  createdAt     DateTime @default(now()) @db.DateTime2
-  decidedAt     DateTime? @db.DateTime2
+  id            String    @id @default(uuid())
+  type          String // MOVEMENT | DISPOSAL
+  status        String    @default("PENDING")
+  requiredLevel Int       @default(1)
+  currentLevel  Int       @default(1)
+  makerId       String
+  maker         User      @relation("maker", fields: [makerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt     DateTime  @default(now())
+  decidedAt     DateTime?
 
   steps    ApprovalStep[]
   movement MovementRequest?
   disposal DisposalRequest?
 
   @@index([status, type])
-  @@schema("workflow")
 }
 
 model ApprovalStep {
-  id                String          @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  approvalRequestId String          @db.UniqueIdentifier
+  id                String          @id @default(uuid())
+  approvalRequestId String
   level             Int
-  approverId        String?         @db.UniqueIdentifier
+  approverId        String?
   approver          User?           @relation(fields: [approverId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  decision          String?         @db.NVarChar(10) // APPROVE | REJECT
-  comment           String?         @db.NVarChar(1000)
-  decidedAt         DateTime?       @db.DateTime2
+  decision          String? // APPROVE | REJECT
+  comment           String?
+  decidedAt         DateTime?
   request           ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([approvalRequestId, level])
-  @@schema("workflow")
 }
 
 model MovementRequest {
-  id                String          @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  approvalRequestId String          @unique @db.UniqueIdentifier
+  id                String          @id @default(uuid())
+  approvalRequestId String          @unique
   request           ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  reason            String          @db.NVarChar(500)
+  reason            String
 
-  fromLocationId   String      @db.UniqueIdentifier
+  fromLocationId   String
   fromLocation     Location    @relation("fromLocation", fields: [fromLocationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  toLocationId     String      @db.UniqueIdentifier
+  toLocationId     String
   toLocation       Location    @relation("toLocation", fields: [toLocationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  fromDepartmentId String?     @db.UniqueIdentifier
+  fromDepartmentId String?
   fromDepartment   Department? @relation("fromDepartment", fields: [fromDepartmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  toDepartmentId   String?     @db.UniqueIdentifier
+  toDepartmentId   String?
   toDepartment     Department? @relation("toDepartment", fields: [toDepartmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  fromCustodianId  String?     @db.UniqueIdentifier
+  fromCustodianId  String?
   fromCustodian    Custodian?  @relation("fromCustodian", fields: [fromCustodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  toCustodianId    String?     @db.UniqueIdentifier
+  toCustodianId    String?
   toCustodian      Custodian?  @relation("toCustodian", fields: [toCustodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   assets MovementRequestAsset[]
-
-  @@schema("workflow")
 }
 
 model MovementRequestAsset {
-  id                String          @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  movementRequestId String          @db.UniqueIdentifier
-  assetId           String          @db.UniqueIdentifier
+  id                String          @id @default(uuid())
+  movementRequestId String
+  assetId           String
   movement          MovementRequest @relation(fields: [movementRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   asset             Asset           @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([movementRequestId, assetId])
-  @@schema("workflow")
 }
 
 model DisposalRequest {
-  id                String          @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  approvalRequestId String          @unique @db.UniqueIdentifier
+  id                String          @id @default(uuid())
+  approvalRequestId String          @unique
   request           ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  disposalReasonId  String          @db.UniqueIdentifier
+  disposalReasonId  String
   disposalReason    DisposalReason  @relation(fields: [disposalReasonId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  remarks           String?         @db.NVarChar(500)
+  remarks           String?
 
   assets DisposalRequestAsset[]
-
-  @@schema("workflow")
 }
 
 model DisposalRequestAsset {
-  id                String          @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  disposalRequestId String          @db.UniqueIdentifier
-  assetId           String          @db.UniqueIdentifier
+  id                String          @id @default(uuid())
+  disposalRequestId String
+  assetId           String
   disposal          DisposalRequest @relation(fields: [disposalRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   asset             Asset           @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([disposalRequestId, assetId])
-  @@schema("workflow")
 }
 
 model AssetLoan {
-  id           String     @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  assetId      String     @db.UniqueIdentifier
-  asset        Asset      @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  custodianId  String     @db.UniqueIdentifier
-  custodian    Custodian  @relation(fields: [custodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  issuedById   String     @db.UniqueIdentifier
-  issuedBy     User       @relation("loanIssuer", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  returnedById String?    @db.UniqueIdentifier
-  returnedBy   User?      @relation("loanReturner", fields: [returnedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  status       String     @default("ISSUED") @db.NVarChar(20)
-  issueDate    DateTime   @default(now()) @db.DateTime2
-  dueDate      DateTime?  @db.DateTime2
-  returnDate   DateTime?  @db.DateTime2
-  refNo        String?    @db.NVarChar(100)
-  workOrderNo  String?    @db.NVarChar(100)
-  remarks      String?    @db.NVarChar(1000)
-  createdAt    DateTime   @default(now()) @db.DateTime2
+  id           String    @id @default(uuid())
+  assetId      String
+  asset        Asset     @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  custodianId  String
+  custodian    Custodian @relation(fields: [custodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  issuedById   String
+  issuedBy     User      @relation("loanIssuer", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  returnedById String?
+  returnedBy   User?     @relation("loanReturner", fields: [returnedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status       String    @default("ISSUED")
+  issueDate    DateTime  @default(now())
+  dueDate      DateTime?
+  returnDate   DateTime?
+  refNo        String?
+  workOrderNo  String?
+  remarks      String?
+  createdAt    DateTime  @default(now())
 
   @@index([assetId])
   @@index([status])
-  @@schema("workflow")
 }
 
 // ───────────────────────────── audit ─────────────────────────────
 
 model AuditLog {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  entityType String   @db.NVarChar(50)
-  entityId   String?  @db.NVarChar(100)
-  action     String   @db.NVarChar(20)
-  beforeJson String?  @db.NVarChar(Max)
-  afterJson  String?  @db.NVarChar(Max)
-  userId     String?  @db.NVarChar(50) // login name copy; survives user removal
-  userName   String?  @db.NVarChar(200)
-  at         DateTime @default(now()) @db.DateTime2
+  id         String   @id @default(uuid())
+  entityType String
+  entityId   String?
+  action     String
+  beforeJson String?
+  afterJson  String?
+  userId     String? // login name copy; survives user removal
+  userName   String?
+  at         DateTime @default(now())
 
   @@index([entityType, entityId])
   @@index([at])
-  @@schema("audit")
 }
 
 model Notification {
-  id        String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  userId    String    @db.UniqueIdentifier
+  id        String    @id @default(uuid())
+  userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  type      String    @db.NVarChar(50)
-  title     String    @db.NVarChar(300)
-  body      String?   @db.NVarChar(1000)
-  link      String?   @db.NVarChar(500)
-  readAt    DateTime? @db.DateTime2
-  createdAt DateTime  @default(now()) @db.DateTime2
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId, readAt])
-  @@schema("audit")
 }
 
 model ScanRecord {
-  id               String         @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  inventoryBatchId String         @db.UniqueIdentifier
+  id               String         @id @default(uuid())
+  inventoryBatchId String
   batch            InventoryBatch @relation(fields: [inventoryBatchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  barcode          String         @db.NVarChar(100)
-  assetId          String?        @db.UniqueIdentifier
+  barcode          String
+  assetId          String?
   asset            Asset?         @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  result           String         @db.NVarChar(20) // SCANNED | INVALID
-  locationId       String?        @db.UniqueIdentifier
+  result           String // SCANNED | INVALID
+  locationId       String?
   location         Location?      @relation(fields: [locationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  scannedById      String?        @db.UniqueIdentifier
+  scannedById      String?
   scannedBy        User?          @relation(fields: [scannedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  scannedAt        DateTime       @db.DateTime2
-  createdAt        DateTime       @default(now()) @db.DateTime2
+  scannedAt        DateTime
+  createdAt        DateTime       @default(now())
 
   @@index([inventoryBatchId])
   @@index([scannedAt])
-  @@schema("audit")
 }
 
 model ReportTemplate {
-  id             String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  ownerId        String    @db.UniqueIdentifier
-  owner          User      @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  name           String    @db.NVarChar(200)
-  definitionJson String    @db.NVarChar(Max) // CustomReportDef
-  scheduleCron   String?   @db.NVarChar(100)
-  recipients     String?   @db.NVarChar(2000) // JSON array of emails
-  scheduleEnabled Boolean  @default(false)
-  lastRunAt      DateTime? @db.DateTime2
-  createdAt      DateTime  @default(now()) @db.DateTime2
-  updatedAt      DateTime  @updatedAt @db.DateTime2
+  id              String    @id @default(uuid())
+  ownerId         String
+  owner           User      @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  name            String
+  definitionJson  String // CustomReportDef
+  scheduleCron    String?
+  recipients      String? // JSON array of emails
+  scheduleEnabled Boolean   @default(false)
+  lastRunAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
 
-  @@schema("audit")
+model ResourceBooking {
+  id             String        @id @default(uuid())
+  title          String
+  assetId        String
+  asset          Asset         @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  departmentId   String?
+  department     Department?   @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  startTime      DateTime
+  endTime        DateTime
+  status         String        @default("REQUESTED")
+  reason         String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  refreshToken   RefreshToken? @relation(fields: [refreshTokenId], references: [id])
+  refreshTokenId String?
+
+  @@index([assetId])
+  @@index([startTime, endTime])
+}
+
+// ─────────────────── maintenance (repair workflow) ───────────────────
+// Screen 7: repair requests routed through approval before work starts.
+// Status: PENDING → APPROVED/REJECTED → ASSIGNED → IN_PROGRESS → RESOLVED.
+// Asset flips to UNDER_MAINTENANCE on approval, back to ACTIVE on resolve.
+
+model MaintenanceRequest {
+  id          String  @id @default(uuid())
+  assetId     String
+  asset       Asset   @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  title       String
+  description String
+  priority    String  @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  status      String  @default("PENDING")
+  photoKey    String?
+
+  raisedById String
+  raisedBy   User   @relation("maintRaiser", fields: [raisedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  approvedById   String?
+  approvedBy     User?     @relation("maintApprover", fields: [approvedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  approvalNote   String?
+  decidedAt      DateTime?
+
+  technicianId String?
+  technician   User?   @relation("maintTechnician", fields: [technicianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  startedAt    DateTime?
+  resolvedAt   DateTime?
+  resolution   String?
+
+  version   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([status])
+}
+
+// ─────────────────────── audit cycles (Screen 8) ───────────────────────
+
+model AuditCycle {
+  id          String  @id @default(uuid())
+  name        String
+  scopeType   String  @default("ALL") // DEPARTMENT | LOCATION | ALL
+  status      String  @default("OPEN") // OPEN | CLOSED
+  startDate   DateTime
+  endDate     DateTime
+  notes       String?
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  locationId   String?
+  location     Location?   @relation(fields: [locationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  createdById String
+  createdBy   User   @relation("auditCreator", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  closedAt  DateTime?
+  version   Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  auditors AuditCycleAuditor[]
+  items    AuditCycleItem[]
+
+  @@index([status])
+}
+
+model AuditCycleAuditor {
+  id           String     @id @default(uuid())
+  auditCycleId String
+  auditCycle   AuditCycle @relation(fields: [auditCycleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([auditCycleId, userId])
+}
+
+model AuditCycleItem {
+  id           String     @id @default(uuid())
+  auditCycleId String
+  auditCycle   AuditCycle @relation(fields: [auditCycleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assetId      String
+  asset        Asset      @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  result       String     @default("PENDING") // PENDING | VERIFIED | MISSING | DAMAGED
+  notes        String?
+
+  reviewedById String?
+  reviewedBy   User?     @relation("auditItemReviewer", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedAt   DateTime?
+
+  @@unique([auditCycleId, assetId])
+  @@index([auditCycleId])
+  @@index([result])
 }

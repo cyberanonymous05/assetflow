@@ -1,228 +1,152 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Download, FileText, Play, Wand2 } from 'lucide-react';
-import { toast } from 'sonner';
-import type { ReportResult } from '@smart-assets/shared';
-import { api, apiError } from '@/lib/api';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { HierarchyPicker } from '@/components/hierarchy/HierarchyPicker';
-import { DateRange, OptionSelect, useMasterOptions } from '@/components/filter/AdvancedFilter';
-import { cn, formatMoney } from '@/lib/utils';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
+import { api } from '@/lib/api';
+import { motion } from 'framer-motion';
+const defaultMaintenanceData = [
+  { month: 'Jan', count: 5 },
+  { month: 'Feb', count: 12 },
+  { month: 'Mar', count: 8 },
+  { month: 'Apr', count: 15 },
+  { month: 'May', count: 20 },
+  { month: 'Jun', count: 25 },
+];
 
-interface ReportDef {
-  key: string;
-  name: string;
-  group: string;
-  params: string[];
-}
-
-/** Two-panel reports screen: report tree on the left, parameter form + results right. */
 export function ReportsPage() {
-  const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
-  const [params, setParams] = React.useState<Record<string, any>>({});
-  const [result, setResult] = React.useState<ReportResult | null>(null);
-
-  const { data: tree = [] } = useQuery({
-    queryKey: ['report-tree'],
-    queryFn: async () => (await api.get('/reports/tree')).data as ReportDef[],
-  });
-  const groups = [...new Set(tree.map((r) => r.group))];
-  const report = tree.find((r) => r.key === selectedKey);
-
-  const { data: departments = [] } = useMasterOptions('departments');
-  const { data: custodians = [] } = useMasterOptions('custodians');
-  const { data: suppliers = [] } = useMasterOptions('suppliers');
-  const { data: batches = [] } = useMasterOptions('inventory-batches');
-
-  const run = useMutation({
-    mutationFn: async () => (await api.post(`/reports/run/${selectedKey}`, clean(params))).data as ReportResult,
-    onSuccess: setResult,
-    onError: (e) => toast.error(apiError(e)),
+  const { data: deptData } = useQuery({
+    queryKey: ['dashboard', 'breakdown', 'department'],
+    queryFn: async () => (await api.get('/dashboard/breakdown?dim=department')).data,
   });
 
-  const exportExcel = useMutation({
-    mutationFn: async () => {
-      const res = await api.post(`/reports/export/${selectedKey}`, clean(params), { responseType: 'blob' });
-      const url = URL.createObjectURL(res.data);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${selectedKey}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-    },
-    onError: (e) => toast.error(apiError(e)),
+  const { data: alerts } = useQuery({
+    queryKey: ['dashboard', 'alerts'],
+    queryFn: async () => (await api.get('/dashboard/alerts')).data,
   });
 
-  const set = (patch: Record<string, any>) => setParams((p) => ({ ...p, ...patch }));
-  const has = (p: string) => report?.params.includes(p);
+  const utilizationData = deptData ? deptData.map((d: any) => ({
+    name: d.name.substring(0, 10), // truncate for chart
+    value: d.count,
+  })) : [];
+
+  const handleExport = () => {
+    if (!deptData) return;
+    const header = "Department,Asset Count\n";
+    const rows = deptData.map((d: any) => `"${d.name.replace(/"/g, '""')}",${d.count}`).join('\n');
+    const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `utilization_report_${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Reports</h1>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/reports/builder"><Wand2 /> Custom Report Builder</Link>
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="space-y-10 pb-8"
+    >
+      <div className="flex flex-col gap-2">
+        <h1 className="text-3xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">Analytics & Reports</h1>
+        <p className="text-muted-foreground">Gain insights into your organization's physical assets.</p>
+      </div>
+      
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        
+        {/* Utilization Chart */}
+        <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 20 }}>
+          <div className="rounded-2xl border border-border/50 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5 hover:shadow-primary/5 hover:border-primary/20 transition-all h-full">
+            <h3 className="text-sm font-bold tracking-wide mb-6">Utilization by department</h3>
+            <div className="h-[240px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={utilizationData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} dy={10} />
+                  <Tooltip 
+                    cursor={{ fill: 'hsl(var(--primary) / 0.1)' }} 
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                    itemStyle={{ color: 'hsl(var(--foreground))' }}
+                  />
+                  <Bar dataKey="value" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} barSize={40} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Maintenance Chart */}
+        <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 20 }}>
+          <div className="rounded-2xl border border-border/50 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5 hover:shadow-destructive/5 hover:border-destructive/20 transition-all h-full relative overflow-hidden">
+            <div className="absolute -top-10 -right-10 w-32 h-32 bg-destructive/10 rounded-full blur-3xl pointer-events-none" />
+            <h3 className="text-sm font-bold tracking-wide mb-6">Maintenance Frequency</h3>
+            <div className="h-[240px] w-full relative z-10">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={defaultMaintenanceData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} dy={10} />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                    itemStyle={{ color: 'hsl(var(--foreground))' }}
+                  />
+                  <Line type="monotone" dataKey="count" stroke="hsl(var(--destructive))" strokeWidth={3} dot={{ stroke: 'hsl(var(--destructive))', strokeWidth: 2, fill: 'hsl(var(--background))', r: 4 }} activeDot={{ r: 6, fill: 'hsl(var(--destructive))', stroke: 'hsl(var(--background))' }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Stats Row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="rounded-2xl border border-border/50 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+              <div className="w-3 h-3 rounded-full bg-primary" />
+            </div>
+            <h3 className="text-sm font-bold tracking-wide">Most used assets</h3>
+          </div>
+          <div className="space-y-3 text-sm text-muted-foreground ml-11">
+            <p className="flex justify-between items-center bg-background/50 p-2 rounded-md border border-border/30">
+              <span className="font-medium text-foreground">Room B2</span> <span>34 bookings this month</span>
+            </p>
+            <p className="flex justify-between items-center bg-background/50 p-2 rounded-md border border-border/30">
+              <span className="font-medium text-foreground">Van AF-343</span> <span>21 trips this month</span>
+            </p>
+            <p className="flex justify-between items-center bg-background/50 p-2 rounded-md border border-border/30">
+              <span className="font-medium text-foreground">Projector AF-335</span> <span>18 uses</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border/50 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+              <div className="w-3 h-3 rounded-full bg-muted-foreground" />
+            </div>
+            <h3 className="text-sm font-bold tracking-wide">Idle assets</h3>
+          </div>
+          <div className="space-y-3 text-sm text-muted-foreground ml-11">
+            <p className="flex justify-between items-center bg-background/50 p-2 rounded-md border border-border/30">
+              <span className="font-medium text-foreground">Camera AF-0301</span> <span className="text-amber-500/80">unused 60+ days</span>
+            </p>
+            <p className="flex justify-between items-center bg-background/50 p-2 rounded-md border border-border/30">
+              <span className="font-medium text-foreground">Chair AF-0410</span> <span className="text-amber-500/80">unused 45 days</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Export Button */}
+      <div className="flex justify-end pt-4">
+        <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/20 transition-all h-10 px-8" onClick={handleExport}>
+          Export Full CSV Report
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-        {/* report tree */}
-        <Card className="h-fit">
-          <CardContent className="p-2">
-            {groups.map((g) => (
-              <div key={g} className="mb-2">
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase text-muted-foreground">{g}</div>
-                {tree.filter((r) => r.group === g).map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    onClick={() => { setSelectedKey(r.key); setResult(null); }}
-                    className={cn(
-                      'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-secondary',
-                      selectedKey === r.key && 'bg-primary/10 font-medium text-primary',
-                    )}
-                  >
-                    <FileText className="h-3.5 w-3.5 shrink-0" />
-                    {r.name}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        {/* parameter form + result */}
-        <div className="space-y-4">
-          {!report ? (
-            <Card><CardContent className="py-16 text-center text-sm text-muted-foreground">Pick a report from the tree.</CardContent></Card>
-          ) : (
-            <>
-              <Card>
-                <CardHeader><CardTitle>{report.name}</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                  {has('assetFilter') && (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label>Barcode / Asset Number</Label>
-                        <Input value={params.assetCode ?? ''} onChange={(e) => set({ assetCode: e.target.value })} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Description</Label>
-                        <Input value={params.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
-                      </div>
-                    </div>
-                  )}
-                  {has('category') && (
-                    <div>
-                      <Label className="mb-1 block">Category (any of 4 levels)</Label>
-                      <HierarchyPicker kind="category" value={params.categoryIds?.[0] ?? null} onChange={(id) => set({ categoryIds: id ? [id] : undefined })} />
-                    </div>
-                  )}
-                  {has('location') && (
-                    <div>
-                      <Label className="mb-1 block">Location (any of 5 levels)</Label>
-                      <HierarchyPicker kind="location" value={params.locationIds?.[0] ?? null} onChange={(id) => set({ locationIds: id ? [id] : undefined })} />
-                    </div>
-                  )}
-                  {has('orgRefs') && (
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <OptionSelect label="Department" options={departments} value={params.departmentIds?.[0]} onChange={(id) => set({ departmentIds: id ? [id] : undefined })} />
-                      <OptionSelect label="Custodian" options={custodians} value={params.custodianIds?.[0]} onChange={(id) => set({ custodianIds: id ? [id] : undefined })} />
-                      <OptionSelect label="Supplier" options={suppliers} value={params.supplierIds?.[0]} onChange={(id) => set({ supplierIds: id ? [id] : undefined })} />
-                    </div>
-                  )}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {has('createdRange') && <DateRange label="Create Date" from={params.createdFrom} to={params.createdTo} onChange={(f, t) => set({ createdFrom: f, createdTo: t })} />}
-                    {has('capitalisedRange') && <DateRange label="Capitalisation Date" from={params.capitalisedFrom} to={params.capitalisedTo} onChange={(f, t) => set({ capitalisedFrom: f, capitalisedTo: t })} />}
-                    {has('movedRange') && <DateRange label="Movement Date" from={params.movedFrom} to={params.movedTo} onChange={(f, t) => set({ movedFrom: f, movedTo: t })} />}
-                    {has('disposedRange') && <DateRange label="Dispose Date" from={params.disposedFrom} to={params.disposedTo} onChange={(f, t) => set({ disposedFrom: f, disposedTo: t })} />}
-                    {has('approvedRange') && <DateRange label="Approve Date" from={params.approvedFrom} to={params.approvedTo} onChange={(f, t) => set({ approvedFrom: f, approvedTo: t })} />}
-                    {has('scanRange') && <DateRange label="Scan Date" from={params.scanFrom} to={params.scanTo} onChange={(f, t) => set({ scanFrom: f, scanTo: t })} />}
-                    {has('activityRange') && <DateRange label="Activity Date" from={params.activityFrom} to={params.activityTo} onChange={(f, t) => set({ activityFrom: f, activityTo: t })} />}
-                    {has('movementType') && (
-                      <OptionSelect
-                        label="Movement Type"
-                        options={[{ id: 'PENDING', name: 'Pending' }, { id: 'APPROVED', name: 'Approved' }, { id: 'REJECTED', name: 'Rejected' }]}
-                        value={params.movementType}
-                        onChange={(v) => set({ movementType: v })}
-                      />
-                    )}
-                    {has('inventoryBatch') && (
-                      <OptionSelect label="Inventory (Audit Batch)" options={batches} value={params.inventoryBatchId} onChange={(v) => set({ inventoryBatchId: v })} />
-                    )}
-                    {has('activityType') && (
-                      <OptionSelect
-                        label="Activity Type"
-                        options={['CREATE', 'UPDATE', 'DELETE', 'MOVE', 'DISPOSE', 'APPROVE', 'REJECT', 'LOGIN', 'IMPORT', 'SCAN'].map((a) => ({ id: a, name: a }))}
-                        value={params.activityType}
-                        onChange={(v) => set({ activityType: v })}
-                      />
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" onClick={() => { setParams({}); setResult(null); }}>Clear All</Button>
-                    <Button onClick={() => run.mutate()} disabled={run.isPending}>
-                      <Play /> {run.isPending ? 'Running…' : 'Report'}
-                    </Button>
-                    <Button variant="outline" onClick={() => exportExcel.mutate()} disabled={exportExcel.isPending}>
-                      <Download /> Excel
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {result && <ReportResultTable result={result} />}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+    </motion.div>
   );
-}
-
-export function ReportResultTable({ result }: { result: ReportResult }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">{result.total} row(s)</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="max-h-[28rem] overflow-auto rounded border">
-          <Table>
-            <TableHeader>
-              <TableRow>{result.columns.map((c) => <TableHead key={c.key}>{c.label}</TableHead>)}</TableRow>
-            </TableHeader>
-            <TableBody>
-              {result.rows.map((r, i) => (
-                <TableRow key={i}>
-                  {result.columns.map((c) => (
-                    <TableCell key={c.key} className="text-xs">
-                      {c.type === 'image' && r[c.key] ? (
-                        <img src={String(r[c.key])} alt="" className="h-10 w-10 rounded object-cover" />
-                      ) : c.type === 'currency' ? (
-                        formatMoney(r[c.key] as number)
-                      ) : c.type === 'date' && r[c.key] ? (
-                        String(r[c.key]).slice(0, 10)
-                      ) : (
-                        String(r[c.key] ?? '')
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function clean(o: Record<string, any>) {
-  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null));
 }

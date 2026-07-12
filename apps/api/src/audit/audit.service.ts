@@ -47,4 +47,32 @@ export class AuditService {
       take: 100,
     });
   }
+
+  async discrepancies(batchId: string) {
+    const scannedAssets = await this.prisma.scanRecord.findMany({
+      where: { inventoryBatchId: batchId, result: 'SCANNED' },
+      distinct: ['assetId'],
+      select: { assetId: true },
+    });
+    
+    const scannedIds = scannedAssets.map(s => s.assetId).filter(id => id !== null) as string[];
+
+    const missingAssets = await this.prisma.asset.findMany({
+      where: {
+        status: { not: 'DISPOSED' },
+        id: { notIn: scannedIds.length > 0 ? scannedIds : undefined },
+      },
+      select: { id: true, assetCode: true, description: true, location: { select: { name: true } } },
+    });
+
+    const invalidScans = await this.prisma.scanRecord.findMany({
+      where: { inventoryBatchId: batchId, result: 'INVALID' },
+      select: { barcode: true, scannedAt: true, scannedBy: { select: { fullName: true } } },
+    });
+
+    return {
+      missing: missingAssets,
+      invalid: invalidScans,
+    };
+  }
 }

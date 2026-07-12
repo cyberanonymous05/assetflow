@@ -32,6 +32,11 @@ export class AuditController {
     return { rows, total, page: q.page, pageSize: q.pageSize };
   }
 
+  @Get('discrepancies/:batchId')
+  discrepancies(@Param('batchId') batchId: string) {
+    return this.audit.discrepancies(batchId);
+  }
+
   @Get(':entityType/:entityId')
   history(@Param('entityType') entityType: string, @Param('entityId') entityId: string) {
     return this.audit.historyFor(entityType, entityId);

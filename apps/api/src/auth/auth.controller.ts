@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { changePasswordSchema, loginSchema } from '@smart-assets/shared';
+import { changePasswordSchema, loginSchema, signupSchema } from '@smart-assets/shared';
 import { AuthService } from './auth.service';
 import { AuthUser, CurrentUser, Public } from '../common/decorators';
 import { ZodPipe } from '../common/zod.pipe';
@@ -16,6 +16,13 @@ export class AuthController {
   @Post('login')
   login(@Body(new ZodPipe(loginSchema)) body: any) {
     return this.auth.login(body);
+  }
+
+  @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Post('signup')
+  signup(@Body(new ZodPipe(signupSchema)) body: any) {
+    return this.auth.signup(body);
   }
 
   @Public()

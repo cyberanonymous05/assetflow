@@ -1,6 +1,12 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { listQuerySchema, maintenanceScheduleSchema } from '@smart-assets/shared';
+import {
+  listQuerySchema,
+  maintenanceAssignSchema,
+  maintenanceDecisionSchema,
+  maintenanceRequestCreateSchema,
+  maintenanceResolveSchema,
+} from '@smart-assets/shared';
 import { MaintenanceService } from './maintenance.service';
 import { AuthUser, CurrentUser, RequireMenu } from '../common/decorators';
 import { ZodPipe } from '../common/zod.pipe';
@@ -17,21 +23,61 @@ export class MaintenanceController {
     return this.maintenance.list(listQuerySchema.parse(raw));
   }
 
+  @Get('kanban')
+  @RequireMenu('assets.register', 'view')
+  kanban() {
+    return this.maintenance.kanban();
+  }
+
+  @Get(':id')
+  @RequireMenu('assets.register', 'view')
+  get(@Param('id') id: string) {
+    return this.maintenance.get(id);
+  }
+
+  // Anyone with view access can raise a repair request (Employee role, Screen 7).
   @Post()
-  @RequireMenu('assets.register', 'edit')
-  create(@Body(new ZodPipe(maintenanceScheduleSchema)) body: any, @CurrentUser() user: AuthUser) {
+  @RequireMenu('assets.register', 'view')
+  create(
+    @Body(new ZodPipe(maintenanceRequestCreateSchema)) body: any,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.maintenance.create(body, user);
   }
 
-  @Post(':id/complete')
+  @Post(':id/decision')
   @RequireMenu('assets.register', 'edit')
-  complete(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.maintenance.complete(id, user);
+  decide(
+    @Param('id') id: string,
+    @Body(new ZodPipe(maintenanceDecisionSchema)) body: any,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.maintenance.decide(id, body, user);
   }
 
-  @Post(':id/cancel')
+  @Post(':id/assign')
   @RequireMenu('assets.register', 'edit')
-  cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.maintenance.cancel(id, user);
+  assign(
+    @Param('id') id: string,
+    @Body(new ZodPipe(maintenanceAssignSchema)) body: any,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.maintenance.assign(id, body, user);
+  }
+
+  @Post(':id/start')
+  @RequireMenu('assets.register', 'edit')
+  start(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.maintenance.start(id, user);
+  }
+
+  @Post(':id/resolve')
+  @RequireMenu('assets.register', 'edit')
+  resolve(
+    @Param('id') id: string,
+    @Body(new ZodPipe(maintenanceResolveSchema)) body: any,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.maintenance.resolve(id, body, user);
   }
 }

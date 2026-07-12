@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ChangePasswordInput, LoginInput } from '@smart-assets/shared';
+import { ChangePasswordInput, LoginInput, SignupInput } from '@smart-assets/shared';
 import * as argon2 from 'argon2';
 import { authenticator } from 'otplib';
 import { createHash, randomBytes } from 'crypto';
@@ -28,7 +28,14 @@ export class AuthService {
   }
 
   async login(input: LoginInput) {
-    const user = await this.prisma.user.findUnique({ where: { userId: input.userId } });
+    const user = await this.prisma.user.findFirst({ 
+      where: { 
+        OR: [
+          { userId: input.userId },
+          { email: input.userId }
+        ]
+      } 
+    });
     if (!user || !user.isActive) throw new UnauthorizedException('Invalid credentials');
     const ok = await argon2.verify(user.passwordHash, input.password).catch(() => false);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
@@ -43,6 +50,47 @@ export class AuthService {
       entityType: 'Auth',
       entityId: user.userId,
       action: 'LOGIN',
+      user: { userId: user.userId, fullName: user.fullName },
+    });
+    return this.issueTokens(user.id);
+  }
+
+  async signup(input: SignupInput) {
+    const existing = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ userId: input.userId }, { email: input.email }],
+      },
+    });
+    if (existing) {
+      throw new BadRequestException('User with that ID or email already exists');
+    }
+
+    // Assign to a default group or create one
+    let defaultGroup = await this.prisma.userGroup.findFirst({
+      where: { name: 'Default Group' },
+    });
+    if (!defaultGroup) {
+      defaultGroup = await this.prisma.userGroup.create({
+        data: { name: 'Default Group', description: 'Auto-created default group' },
+      });
+    }
+
+    const passwordHash = await argon2.hash(input.password);
+    const user = await this.prisma.user.create({
+      data: {
+        userId: input.userId,
+        email: input.email,
+        fullName: input.fullName,
+        passwordHash,
+        userType: 'EMPLOYEE',
+        userGroupId: defaultGroup.id,
+      },
+    });
+
+    this.audit.log({
+      entityType: 'Auth',
+      entityId: user.userId,
+      action: 'CREATE',
       user: { userId: user.userId, fullName: user.fullName },
     });
     return this.issueTokens(user.id);
