@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { USER_TYPES } from '../enums';
+import { USER_TYPES, USER_ROLES } from '../enums';
 
 export const loginSchema = z.object({
   userId: z.string().min(1, 'User ID is required'),
@@ -39,6 +39,7 @@ export const userUpsertSchema = z.object({
   email: z.string().email(),
   designation: z.string().max(100).optional().nullable(),
   userType: z.enum(USER_TYPES).default('USER'),
+  role: z.enum(USER_ROLES).default('EMPLOYEE'),
   approveLevel: z.coerce.number().int().min(0).max(9).default(0),
   userGroupId: z.string().uuid(),
   departmentId: z.string().uuid().optional().nullable(),

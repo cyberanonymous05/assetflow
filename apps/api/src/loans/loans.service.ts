@@ -77,6 +77,7 @@ export class LoansService {
               custodianId: input.custodianId,
               issuedById: user.id,
               dueDate: input.dueDate ? new Date(input.dueDate) : null,
+              expectedReturnDate: input.expectedReturnDate ? new Date(input.expectedReturnDate) : null,
               refNo: input.refNo ?? null,
               workOrderNo: input.workOrderNo ?? null,
               remarks: input.remarks ?? null,
@@ -112,6 +113,7 @@ export class LoansService {
           status: 'RETURNED',
           returnDate: new Date(),
           returnedById: user.id,
+          ...(input.conditionNotes ? { conditionNotes: input.conditionNotes } : {}),
           ...(input.remarks ? { remarks: input.remarks } : {}),
         },
       });

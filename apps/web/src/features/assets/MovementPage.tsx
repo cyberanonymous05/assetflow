@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { AssetPickerGrid } from '@/components/AssetPickerGrid';
 import { HierarchyPicker } from '@/components/hierarchy/HierarchyPicker';
 import { OptionSelect, useMasterOptions } from '@/components/filter/AdvancedFilter';
@@ -19,6 +20,7 @@ export function MovementPage() {
   const [toLocationLevel, setToLocationLevel] = React.useState<number | null>(null);
   const [toDepartmentId, setToDepartmentId] = React.useState<string | undefined>();
   const [toCustodianId, setToCustodianId] = React.useState<string | undefined>();
+  const [expectedReturnDate, setExpectedReturnDate] = React.useState('');
   const [reason, setReason] = React.useState('');
   const { data: departments = [] } = useMasterOptions('departments');
   const { data: custodians = [] } = useMasterOptions('custodians');
@@ -30,6 +32,7 @@ export function MovementPage() {
         toLocationId,
         toDepartmentId: toDepartmentId ?? null,
         toCustodianId: toCustodianId ?? null,
+        expectedReturnDate: expectedReturnDate ? new Date(expectedReturnDate).toISOString() : null,
         reason,
       }),
     onSuccess: () => {
@@ -70,9 +73,18 @@ export function MovementPage() {
               <p className="mt-1 text-xs text-amber-600">Select down to the Room level.</p>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <OptionSelect label="To Department" options={departments} value={toDepartmentId} onChange={setToDepartmentId} />
             <OptionSelect label="To Custodian" options={custodians} value={toCustodianId} onChange={setToCustodianId} />
+            <div>
+              <Label>Expected Return (optional)</Label>
+              <Input
+                type="date"
+                value={expectedReturnDate}
+                onChange={(e) => setExpectedReturnDate(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
+              />
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label>Movement Reason *</Label>

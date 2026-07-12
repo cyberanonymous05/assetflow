@@ -29,6 +29,11 @@ export function SetupPage() {
     queryFn: async () => (await api.get('/masters/custodians')).data,
   });
 
+  const { data: usersData } = useQuery({
+    queryKey: ['users'],
+    queryFn: async () => (await api.get('/users')).data,
+  });
+
   const createMaster = useMutation({
     mutationFn: async () => {
       const payload = { code: newCode, name: newName, isActive: true };
@@ -86,25 +91,50 @@ export function SetupPage() {
                   <tr>
                     <th className="py-3 px-4 font-medium">Department</th>
                     <th className="py-3 px-4 font-medium">Head</th>
-                    <th className="py-3 px-4 font-medium">Parent Dept</th>
                     <th className="py-3 px-4 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {deptData?.rows?.map((dept: any) => (
                     <tr key={dept.id}>
-                      <td className="py-3 px-4">{dept.name}</td>
-                      <td className="py-3 px-4">{dept.code}</td>
-                      <td className="py-3 px-4 text-muted-foreground">--</td>
                       <td className="py-3 px-4">
-                        <span className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs ${dept.isActive ? 'border-primary text-primary' : 'border-muted-foreground text-muted-foreground'}`}>
+                        <div className="font-medium">{dept.name}</div>
+                        <div className="text-xs text-muted-foreground">{dept.code}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <select
+                          className="bg-transparent border border-border rounded px-2 py-1 text-sm"
+                          value={dept.headId || ''}
+                          onChange={(e) => {
+                            api.put(`/masters/departments/${dept.id}`, { ...dept, headId: e.target.value || null })
+                              .then(() => {
+                                queryClient.invalidateQueries({ queryKey: ['masters', 'departments'] });
+                                toast.success('Department updated');
+                              })
+                              .catch((err) => toast.error(apiError(err)));
+                          }}
+                        >
+                          <option value="">-- None --</option>
+                          {usersData?.rows?.map((u: any) => (
+                            <option key={u.id} value={u.id}>{u.fullName}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-3 px-4">
+                        <button
+                          onClick={() => {
+                            api.put(`/masters/departments/${dept.id}`, { ...dept, isActive: !dept.isActive })
+                              .then(() => queryClient.invalidateQueries({ queryKey: ['masters', 'departments'] }));
+                          }}
+                          className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs ${dept.isActive ? 'border-primary text-primary' : 'border-muted-foreground text-muted-foreground'}`}
+                        >
                           {dept.isActive ? 'Active' : 'Inactive'}
-                        </span>
+                        </button>
                       </td>
                     </tr>
                   ))}
                   {deptData?.rows?.length === 0 && (
-                    <tr><td colSpan={4} className="py-8 text-center text-muted-foreground">No departments configured</td></tr>
+                    <tr><td colSpan={3} className="py-8 text-center text-muted-foreground">No departments configured</td></tr>
                   )}
                 </tbody>
               </table>

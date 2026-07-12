@@ -12,7 +12,7 @@ export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 
   @Get()
-  @RequireMenu('assets.checkinout', 'view') // Reusing checkinout permission for now
+  @RequireMenu('assets.checkinout', 'view')
   list(@Query('assetId') assetId?: string) {
     return this.bookings.list(assetId);
   }
@@ -28,4 +28,11 @@ export class BookingsController {
   cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.bookings.cancel(id, user);
   }
+
+  @Post(':id/reschedule')
+  @RequireMenu('assets.checkinout', 'edit')
+  reschedule(@Param('id') id: string, @Body() body: { startTime: string; endTime: string }, @CurrentUser() user: AuthUser) {
+    return this.bookings.reschedule(id, body, user);
+  }
 }
+

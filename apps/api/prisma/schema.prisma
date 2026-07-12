@@ -54,6 +54,8 @@ model User {
   email            String  @unique
   designation      String?
   userType         String  @default("USER")
+  // Named role: ADMIN | ASSET_MANAGER | DEPT_HEAD | EMPLOYEE
+  role             String  @default("EMPLOYEE")
   approveLevel     Int     @default(0)
   photoKey         String?
   twoFactorSecret  String?
@@ -167,6 +169,8 @@ model Department {
   parentId String?
   parent   Department?  @relation("DepartmentTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children Department[] @relation("DepartmentTree")
+  // Department Head user ID (nullable — optional assignment)
+  headId   String?
   isActive Boolean      @default(true)
   version  Int          @default(0)
 
@@ -501,26 +505,29 @@ model DisposalRequestAsset {
 }
 
 model AssetLoan {
-  id           String    @id @default(uuid())
-  assetId      String
-  asset        Asset     @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  custodianId  String
-  custodian    Custodian @relation(fields: [custodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  issuedById   String
-  issuedBy     User      @relation("loanIssuer", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  returnedById String?
-  returnedBy   User?     @relation("loanReturner", fields: [returnedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  status       String    @default("ISSUED")
-  issueDate    DateTime  @default(now())
-  dueDate      DateTime?
-  returnDate   DateTime?
-  refNo        String?
-  workOrderNo  String?
-  remarks      String?
-  createdAt    DateTime  @default(now())
+  id                 String    @id @default(uuid())
+  assetId            String
+  asset              Asset     @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  custodianId        String
+  custodian          Custodian @relation(fields: [custodianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  issuedById         String
+  issuedBy           User      @relation("loanIssuer", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  returnedById       String?
+  returnedBy         User?     @relation("loanReturner", fields: [returnedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status             String    @default("ISSUED")
+  issueDate          DateTime  @default(now())
+  dueDate            DateTime?
+  expectedReturnDate DateTime? // Overdue flagging: flagged when past this date and not returned
+  returnDate         DateTime?
+  conditionNotes     String?   // Condition check-in notes on return
+  refNo              String?
+  workOrderNo        String?
+  remarks            String?
+  createdAt          DateTime  @default(now())
 
   @@index([assetId])
   @@index([status])
+  @@index([expectedReturnDate])
 }
 
 // ───────────────────────────── audit ─────────────────────────────

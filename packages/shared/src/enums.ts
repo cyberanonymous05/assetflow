@@ -11,14 +11,17 @@ export const REGISTER_AS = ['PARENT', 'CHILD'] as const;
 export type RegisterAs = (typeof REGISTER_AS)[number];
 
 export const ASSET_STATUSES = [
-  'ACTIVE',
+  'ACTIVE',      // Available / unallocated
   'IN_MOVEMENT',
   'IN_DISPOSAL',
   'DISPOSED',
   'RETIRED',
-  'CHECKED_OUT',
+  'CHECKED_OUT', // Allocated to an employee
   'UNDER_MAINTENANCE',
   'LOST',
+  'RESERVED',    // Booked but not yet picked up
+  'PENDING',     // Newly registered, not yet verified
+  'INACTIVE',    // Temporarily deactivated
 ] as const;
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
 
@@ -50,6 +53,25 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const USER_TYPES = ['ADMIN', 'USER'] as const;
 export type UserType = (typeof USER_TYPES)[number];
+
+/** Named functional roles for role-based UI guards. */
+export const USER_ROLES = ['ADMIN', 'ASSET_MANAGER', 'DEPT_HEAD', 'EMPLOYEE'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** Resolved auth user included in JWT payload. */
+export interface AuthUser {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  userType: string;
+  role: string;
+  approveLevel: number;
+  userGroupId: string;
+  canModify: boolean;
+  canDelete: boolean;
+}
+
 
 export const NOTIFICATION_TYPES = [
   'APPROVAL_REQUESTED',

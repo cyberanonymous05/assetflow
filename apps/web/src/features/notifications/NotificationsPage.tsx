@@ -137,6 +137,19 @@ export function NotificationsPage() {
       }
     }
 
+    // Overdue returns → orange dot, "alert" category
+    if (alerts?.overdueReturns) {
+      for (const r of alerts.overdueReturns) {
+        items.push({
+          id: `overdue-${r.id}`,
+          message: `${r.assetCode} – Overdue for return by ${r.custodianName} (${r.daysOverdue} days)`,
+          color: 'bg-orange-500',
+          category: 'alert',
+          timestamp: new Date(r.expectedReturnDate),
+        });
+      }
+    }
+
     // Activity due (pending approvals) → blue dot, "approval" category
     if (alerts?.activityDue) {
       for (const a of alerts.activityDue) {

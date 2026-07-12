@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Search, Check, ChevronsUpDown } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api, apiError } from '@/lib/api';
 
 export function BookingPage() {
@@ -34,6 +35,20 @@ export function BookingPage() {
     mutationFn: async (bookingId: string) => api.post(`/bookings/${bookingId}/cancel`),
     onSuccess: () => {
       toast.success('Booking cancelled');
+      queryClient.invalidateQueries({ queryKey: ['bookings', assetId] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'kpis'] });
+    },
+    onError: (e) => toast.error(apiError(e)),
+  });
+
+  const [rescheduleData, setRescheduleData] = React.useState<{ id: string; start: string; end: string } | null>(null);
+
+  const rescheduleBooking = useMutation({
+    mutationFn: async (payload: { id: string; startTime: string; endTime: string }) =>
+      api.post(`/bookings/${payload.id}/reschedule`, { startTime: payload.startTime, endTime: payload.endTime }),
+    onSuccess: () => {
+      toast.success('Booking rescheduled');
+      setRescheduleData(null);
       queryClient.invalidateQueries({ queryKey: ['bookings', assetId] });
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'kpis'] });
     },
@@ -152,9 +167,14 @@ export function BookingPage() {
                       <span className="text-xs opacity-80">{st.toLocaleString()} to {et.toLocaleString()}</span>
                     </div>
                     {!isPast && !isCancelled && (
-                      <Button variant="ghost" size="sm" onClick={() => cancelBooking.mutate(b.id)} disabled={cancelBooking.isPending} className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive">
-                        Cancel
-                      </Button>
+                      <div className="flex flex-col gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => setRescheduleData({ id: b.id, start: new Date(b.startTime).toISOString().slice(0, 16), end: new Date(b.endTime).toISOString().slice(0, 16) })} className="h-7 text-xs text-blue-500 hover:bg-blue-500/10 hover:text-blue-500">
+                          Reschedule
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => cancelBooking.mutate(b.id)} disabled={cancelBooking.isPending} className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive">
+                          Cancel
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -190,6 +210,28 @@ export function BookingPage() {
           </div>
         </>
       )}
+
+      <Dialog open={!!rescheduleData} onOpenChange={(open) => !open && setRescheduleData(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Reschedule Booking</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-4 my-4">
+            <div className="space-y-1.5">
+              <Label>New Start Time</Label>
+              <Input type="datetime-local" value={rescheduleData?.start || ''} onChange={(e) => rescheduleData && setRescheduleData({ ...rescheduleData, start: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>New End Time</Label>
+              <Input type="datetime-local" value={rescheduleData?.end || ''} onChange={(e) => rescheduleData && setRescheduleData({ ...rescheduleData, end: e.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRescheduleData(null)}>Cancel</Button>
+            <Button onClick={() => rescheduleData && rescheduleBooking.mutate({ id: rescheduleData.id, startTime: new Date(rescheduleData.start).toISOString(), endTime: new Date(rescheduleData.end).toISOString() })} disabled={rescheduleBooking.isPending || !rescheduleData?.start || !rescheduleData?.end}>
+              {rescheduleBooking.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

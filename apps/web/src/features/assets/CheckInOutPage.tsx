@@ -38,7 +38,7 @@ function IssueTab() {
   const [selected, setSelected] = React.useState<string[]>([]);
   const [open, setOpen] = React.useState(false);
   const [custodianId, setCustodianId] = React.useState<string | undefined>();
-  const [form, setForm] = React.useState({ dueDate: '', refNo: '', workOrderNo: '', remarks: '' });
+  const [form, setForm] = React.useState({ dueDate: '', expectedReturnDate: '', refNo: '', workOrderNo: '', remarks: '' });
   const { data: custodians = [] } = useMasterOptions('custodians');
 
   const issue = useMutation({
@@ -47,6 +47,7 @@ function IssueTab() {
         assetIds: selected,
         custodianId,
         dueDate: form.dueDate || null,
+        expectedReturnDate: form.expectedReturnDate || null,
         refNo: form.refNo || null,
         workOrderNo: form.workOrderNo || null,
         remarks: form.remarks || null,
@@ -55,7 +56,7 @@ function IssueTab() {
       toast.success(`Checked out ${selected.length} asset(s)`);
       setOpen(false);
       setSelected([]);
-      setForm({ dueDate: '', refNo: '', workOrderNo: '', remarks: '' });
+      setForm({ dueDate: '', expectedReturnDate: '', refNo: '', workOrderNo: '', remarks: '' });
       queryClient.invalidateQueries({ queryKey: ['/assets'] });
       queryClient.invalidateQueries({ queryKey: ['/loans'] });
     },
@@ -82,7 +83,13 @@ function IssueTab() {
         <DialogContent>
           <DialogHeader><DialogTitle>Check Out {selected.length} asset(s)</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <OptionSelect label="Issue To (Custodian) *" options={custodians} value={custodianId} onChange={setCustodianId} />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <OptionSelect label="To Custodian *" options={custodians} value={custodianId} onChange={setCustodianId} />
+                <div>
+                  <Label>Expected Return Date</Label>
+                  <Input type="date" value={form.expectedReturnDate} onChange={(e) => setForm({ ...form, expectedReturnDate: e.target.value })} min={new Date().toISOString().split('T')[0]} />
+                </div>
+              </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="loan-due">Due back</Label>
@@ -134,12 +141,16 @@ function LoansTab() {
   const [state, setState] = useGridState({ sortBy: 'issueDate', sortDir: 'desc' });
   const { data, isLoading } = useListQuery<LoanRow>('/loans', state);
   const [selected, setSelected] = React.useState<string[]>([]);
+  const [returnOpen, setReturnOpen] = React.useState(false);
+  const [returnForm, setReturnForm] = React.useState({ conditionNotes: '', remarks: '' });
 
   const ret = useMutation({
-    mutationFn: async () => api.post('/loans/return', { loanIds: selected }),
+    mutationFn: async () => api.post('/loans/return', { loanIds: selected, ...returnForm }),
     onSuccess: ({ data }) => {
       toast.success(`Checked in ${data.returned} asset(s)`);
+      setReturnOpen(false);
       setSelected([]);
+      setReturnForm({ conditionNotes: '', remarks: '' });
       queryClient.invalidateQueries({ queryKey: ['/loans'] });
       queryClient.invalidateQueries({ queryKey: ['/assets'] });
     },
@@ -179,10 +190,32 @@ function LoansTab() {
       onSelectedChange={setSelected}
       exportName="check-in-out"
       bulkActions={
-        <Button size="sm" onClick={() => ret.mutate()} disabled={ret.isPending}>
+        <Button size="sm" onClick={() => setReturnOpen(true)} disabled={selected.length === 0}>
           <ArrowDownToLine /> Check In ({selected.length})
         </Button>
       }
-    />
+    >
+      <Dialog open={returnOpen} onOpenChange={setReturnOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Check In {selected.length} asset(s)</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Condition Notes</Label>
+              <Textarea placeholder="Condition of the asset upon return" value={returnForm.conditionNotes} onChange={(e) => setReturnForm({ ...returnForm, conditionNotes: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Remarks</Label>
+              <Textarea placeholder="Any other remarks" value={returnForm.remarks} onChange={(e) => setReturnForm({ ...returnForm, remarks: e.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setReturnOpen(false)}>Cancel</Button>
+            <Button onClick={() => ret.mutate()} disabled={ret.isPending}>
+              {ret.isPending ? 'Checking in…' : 'Confirm Check In'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </DataGrid>
   );
 }

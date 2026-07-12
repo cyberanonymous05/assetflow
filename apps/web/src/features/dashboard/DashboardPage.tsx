@@ -102,12 +102,13 @@ export function DashboardPage() {
         </motion.div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
         <KpiCard title="Available" value={metrics?.available ?? 0} subtitle="Ready for use" trend="+2% from last week" />
         <KpiCard title="Allocated" value={metrics?.allocated ?? 0} subtitle="Currently assigned" trend="+5% from last week" />
         <KpiCard title="Active Bookings" value={metrics?.activeBookings ?? 0} subtitle="Meeting rooms & projectors" trend="12 ending today" highlight />
         <KpiCard title="Pending Transfers" value={metrics?.pendingTransfers ?? 0} subtitle="Awaiting approval" trend="3 require your action" alert />
         <KpiCard title="Upcoming Returns" value={metrics?.upcomingReturns ?? 0} subtitle="Next 7 days" trend="All on schedule" />
+        <KpiCard title="Overdue Returns" value={metrics?.overdueReturns ?? 0} subtitle="Past expected date" trend="Action required" alert />
         <KpiCard title="Maintenance Today" value={metrics?.maintenanceToday ?? 0} subtitle="Scheduled repairs" trend="Action required" highlight />
         <KpiCard title="Overdue Maintenance" value={metrics?.maintenanceOverdue ?? 0} subtitle="Past due date" trend="Needs attention" alert />
       </div>

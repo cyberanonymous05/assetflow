@@ -35,6 +35,7 @@ interface UserRow {
   isActive: boolean;
   version: number;
   password?: string;
+  role: string;
 }
 
 export function UsersPage() {
@@ -70,7 +71,8 @@ export function UsersPage() {
     { key: 'email', label: 'Email' },
     { key: 'designation', label: 'Designation' },
     { key: 'userGroup', label: 'User Group', sortable: false, render: (r) => r.userGroup?.name },
-    { key: 'userType', label: 'Type' },
+    { key: 'userType', label: 'System Type' },
+    { key: 'role', label: 'App Role' },
     { key: 'approveLevel', label: 'Approve Level' },
     {
       key: 'isActive',
@@ -95,7 +97,7 @@ export function UsersPage() {
         exportName="users"
         renderDetail={(r) => <AuditHistory endpoint={`/users/${r.id}/history`} />}
         toolbar={
-          <Button size="sm" onClick={() => setEditing({ isActive: true, canModify: true, userType: 'USER', approveLevel: 0 })}>
+          <Button size="sm" onClick={() => setEditing({ isActive: true, canModify: true, userType: 'USER', role: 'EMPLOYEE', approveLevel: 0 })}>
             <Plus /> Add User
           </Button>
         }
@@ -156,12 +158,23 @@ export function UsersPage() {
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field label="User Type">
+                  <Field label="System Type">
                     <Select value={editing.userType ?? 'USER'} onValueChange={(v) => set({ userType: v })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="USER">USER</SelectItem>
                         <SelectItem value="ADMIN">ADMIN</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label="App Role">
+                    <Select value={editing.role ?? 'EMPLOYEE'} onValueChange={(v) => set({ role: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ADMIN">Admin</SelectItem>
+                        <SelectItem value="ASSET_MANAGER">Asset Manager</SelectItem>
+                        <SelectItem value="DEPT_HEAD">Department Head</SelectItem>
+                        <SelectItem value="EMPLOYEE">Employee</SelectItem>
                       </SelectContent>
                     </Select>
                   </Field>

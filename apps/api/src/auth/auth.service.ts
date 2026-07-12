@@ -36,9 +36,14 @@ export class AuthService {
         ]
       } 
     });
-    if (!user || !user.isActive) throw new UnauthorizedException('Invalid credentials');
-    const ok = await argon2.verify(user.passwordHash, input.password).catch(() => false);
-    if (!ok) throw new UnauthorizedException('Invalid credentials');
+    console.log('[DEBUG] Login attempt:', { input, foundUser: !!user, isActive: user?.isActive });
+    if (!user || !user.isActive) return { error: 'Invalid credentials user', debug: { input, foundUser: !!user, isActive: user?.isActive } };
+    const ok = await argon2.verify(user.passwordHash, input.password).catch((e) => {
+      console.error('[DEBUG] Argon2 verify error:', e);
+      return false;
+    });
+    console.log('[DEBUG] Argon2 match:', ok);
+    if (!ok) return { error: 'Invalid credentials pw', debug: { input, foundUser: !!user, isActive: user?.isActive, ok } };
 
     if (user.twoFactorEnabled) {
       if (!input.totp) return { requiresTotp: true };
@@ -198,6 +203,7 @@ export class AuthService {
     fullName: string;
     email: string;
     userType: string;
+    role: string;
     approveLevel: number;
     userGroupId: string;
     canModify: boolean;
@@ -209,6 +215,7 @@ export class AuthService {
       fullName: user.fullName,
       email: user.email,
       userType: user.userType,
+      role: user.role,
       approveLevel: user.approveLevel,
       userGroupId: user.userGroupId,
       canModify: user.canModify,

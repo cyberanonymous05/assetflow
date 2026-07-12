@@ -5,6 +5,7 @@ export const loanIssueSchema = z.object({
   assetIds: z.array(z.string().uuid()).min(1, 'Select at least one asset'),
   custodianId: z.string().uuid({ message: 'Issued-to custodian is required' }),
   dueDate: z.string().optional().nullable(),
+  expectedReturnDate: z.string().optional().nullable(),
   refNo: z.string().max(100).optional().nullable(),
   workOrderNo: z.string().max(100).optional().nullable(),
   remarks: z.string().max(1000).optional().nullable(),
@@ -13,6 +14,7 @@ export type LoanIssueInput = z.infer<typeof loanIssueSchema>;
 
 export const loanReturnSchema = z.object({
   loanIds: z.array(z.string().uuid()).min(1),
+  conditionNotes: z.string().max(1000).optional().nullable(),
   remarks: z.string().max(1000).optional().nullable(),
 });
 export type LoanReturnInput = z.infer<typeof loanReturnSchema>;

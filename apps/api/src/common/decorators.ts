@@ -6,6 +6,7 @@ export interface AuthUser {
   fullName: string;
   email: string;
   userType: string;
+  role: string;
   approveLevel: number;
   userGroupId: string;
   canModify: boolean;

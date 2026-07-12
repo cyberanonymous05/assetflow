@@ -31,7 +31,15 @@ export class DashboardService {
     });
 
     const upcomingReturns = await this.prisma.assetLoan.count({
-      where: { status: 'ISSUED', dueDate: { lte: addDays(new Date(), 7), gte: new Date() } },
+      where: { status: 'ISSUED', expectedReturnDate: { lte: addDays(new Date(), 7), gte: new Date() } },
+    });
+
+    // Overdue returns: loans where expectedReturnDate is past and asset not yet returned
+    const overdueReturns = await this.prisma.assetLoan.count({
+      where: {
+        status: 'ISSUED',
+        expectedReturnDate: { lt: new Date() },
+      },
     });
 
     const todayStart = new Date();
@@ -64,6 +72,7 @@ export class DashboardService {
       activeBookings,
       pendingTransfers,
       upcomingReturns,
+      overdueReturns,
       maintenanceToday,
       maintenanceOverdue,
       recentActivity,
@@ -125,12 +134,12 @@ export class DashboardService {
       .sort((a: any, b: any) => b.count - a.count);
   }
 
-  /** Alerts widget: warranty expiry, maintenance due, activity due. */
+  /** Alerts widget: warranty expiry, maintenance due, activity due, overdue returns. */
   async alerts(warrantyDays = 30, maintenanceDays = 7) {
     const now = new Date();
     const wLimit = addDays(now, warrantyDays);
     const mLimit = addDays(now, maintenanceDays);
-    const [warranty, maintenance, activity] = await Promise.all([
+    const [warranty, maintenance, activity, overdueLoans] = await Promise.all([
       this.prisma.asset.findMany({
         where: {
           status: { not: 'DISPOSED' },
@@ -152,6 +161,15 @@ export class DashboardService {
         orderBy: { createdAt: 'asc' },
         take: 20,
       }),
+      this.prisma.assetLoan.findMany({
+        where: { status: 'ISSUED', expectedReturnDate: { lt: now } },
+        include: {
+          asset: { select: { assetCode: true, description: true } },
+          custodian: { select: { name: true } },
+        },
+        orderBy: { expectedReturnDate: 'asc' },
+        take: 20,
+      }),
     ]);
     return {
       warrantyExpiry: warranty,
@@ -168,6 +186,14 @@ export class DashboardService {
         maker: a.maker.fullName,
         createdAt: a.createdAt,
         level: a.currentLevel,
+      })),
+      overdueReturns: overdueLoans.map((l) => ({
+        id: l.id,
+        assetCode: l.asset.assetCode,
+        description: l.asset.description,
+        custodianName: l.custodian.name,
+        expectedReturnDate: l.expectedReturnDate,
+        daysOverdue: Math.floor((now.getTime() - (l.expectedReturnDate?.getTime() ?? 0)) / 86400000),
       })),
     };
   }

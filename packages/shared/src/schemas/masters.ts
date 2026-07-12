@@ -8,7 +8,10 @@ const base = {
   version: z.number().int().optional(),
 };
 
-export const departmentUpsertSchema = z.object({ ...base });
+export const departmentUpsertSchema = z.object({
+  ...base,
+  headId: z.string().uuid().optional().nullable(),
+});
 export type DepartmentUpsertInput = z.infer<typeof departmentUpsertSchema>;
 
 export const supplierUpsertSchema = z.object({ ...base });

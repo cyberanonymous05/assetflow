@@ -5,6 +5,7 @@ export const movementRequestSchema = z.object({
   toLocationId: z.string().uuid({ message: 'Destination room is required' }),
   toDepartmentId: z.string().uuid().optional().nullable(),
   toCustodianId: z.string().uuid().optional().nullable(),
+  expectedReturnDate: z.string().datetime().optional().nullable(),
   reason: z.string().min(1, 'Movement reason is required').max(500),
 });
 export type MovementRequestInput = z.infer<typeof movementRequestSchema>;

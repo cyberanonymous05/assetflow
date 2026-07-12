@@ -109,4 +109,40 @@ export class BookingsService {
 
     return updated;
   }
+
+  async reschedule(id: string, input: { startTime: string; endTime: string }, user: AuthUser) {
+    const booking = await this.prisma.resourceBooking.findUnique({ where: { id } });
+    if (!booking) throw new BadRequestException('Booking not found');
+    if (booking.status === 'CANCELLED') throw new BadRequestException('Cannot reschedule a cancelled booking');
+
+    const start = new Date(input.startTime);
+    const end = new Date(input.endTime);
+    if (start >= end) throw new BadRequestException('End time must be after start time');
+
+    // Check for conflicts excluding this booking
+    const conflict = await this.prisma.resourceBooking.findFirst({
+      where: {
+        assetId: booking.assetId,
+        id: { not: id },
+        status: { in: ['BOOKED', 'IN_PROGRESS'] },
+        OR: [{ startTime: { lt: end }, endTime: { gt: start } }],
+      },
+    });
+    if (conflict) throw new BadRequestException('The new time slot conflicts with an existing booking');
+
+    const updated = await this.prisma.resourceBooking.update({
+      where: { id },
+      data: { startTime: start, endTime: end },
+      include: { asset: { select: { assetCode: true } }, user: { select: { fullName: true } } },
+    });
+
+    this.audit.log({
+      entityType: 'ResourceBooking',
+      entityId: id,
+      action: 'UPDATE',
+      after: { startTime: start, endTime: end },
+      user,
+    });
+    return updated;
+  }
 }
